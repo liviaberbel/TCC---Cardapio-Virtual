@@ -62,6 +62,32 @@
         Nenhum bairro cadastrado. Enquanto a lista estiver vazia, os clientes não conseguem finalizar pedidos.
       </p>
     </section>
+
+    <section class="bloco-interno">
+  <h2>Retirada no local</h2>
+
+  <label class="interruptor">
+    <input type="checkbox" id="chave-retirada">
+    <span class="interruptor__trilho"></span>
+    <span>Aceitar pedidos para retirada no local</span>
+  </label>
+  <p class="nota">
+    O cliente escolhe entre receber em casa ou retirar na loja. Na retirada não há taxa de entrega,
+    e o tempo estimado é o mesmo definido no funcionamento do dia.
+  </p>
+
+  <form id="form-retirada" class="form-retirada">
+    <div class="campo">
+      <label for="endereco-retirada">Endereço de retirada</label>
+      <input type="text" id="endereco-retirada" maxlength="200" placeholder="Rua, número, bairro">
+    </div>
+    <div class="campo">
+      <label for="obs-retirada">Informações para o cliente (opcional)</label>
+      <input type="text" id="obs-retirada" maxlength="120" placeholder="Ex.: portão azul, tocar a campainha">
+    </div>
+    <button type="submit" class="botao">Salvar retirada</button>
+  </form>
+</section>
   </main>
 
   <script src="../assets/js/config.js"></script>

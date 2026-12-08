@@ -338,3 +338,13 @@
     animation: none;
   }
 }
+
+.selo--finalizado {
+  background: color-mix(in srgb, var(--marrom) 15%, var(--branco));
+  color: var(--marrom);
+}
+
+.selo--pronto {
+  background: #3ce4e6;
+  color: #5e4d45;
+}

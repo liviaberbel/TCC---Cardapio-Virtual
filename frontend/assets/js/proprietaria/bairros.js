@@ -152,3 +152,54 @@ formBairro.addEventListener("submit", async (evento) => {
 });
 
 carregarBairros();
+
+/* ---------- Retirada no local ---------- */
+const chaveRetirada = document.getElementById("chave-retirada");
+const campoEnderecoRetirada = document.getElementById("endereco-retirada");
+const campoObsRetirada = document.getElementById("obs-retirada");
+const formRetirada = document.getElementById("form-retirada");
+
+function dadosDaRetirada() {
+  return {
+    aceita: chaveRetirada.checked,
+    endereco: campoEnderecoRetirada.value,
+    observacao: campoObsRetirada.value
+  };
+}
+
+async function carregarRetirada() {
+  try {
+    const retirada = await buscarRetirada();
+    chaveRetirada.checked = retirada.aceita;
+    campoEnderecoRetirada.value = retirada.endereco || "";
+    campoObsRetirada.value = retirada.observacao || "";
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+}
+
+// Ligar ou desligar grava na hora (junto com o que estiver nos campos)
+chaveRetirada.addEventListener("change", async () => {
+  const ligar = chaveRetirada.checked;
+
+  try {
+    await salvarRetirada(dadosDaRetirada());
+    mostrarToast(ligar ? "Retirada no local ligada." : "Retirada no local desligada.", "info");
+  } catch (erro) {
+    chaveRetirada.checked = !ligar;
+    mostrarToast(erro.message, "erro");
+  }
+});
+
+formRetirada.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+
+  try {
+    await salvarRetirada(dadosDaRetirada());
+    mostrarToast("Dados da retirada salvos.", "sucesso");
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+});
+
+carregarRetirada();

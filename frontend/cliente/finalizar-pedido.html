@@ -54,8 +54,34 @@
                      required>
             </div>
           </div>
+          <p class="nota">
+            Usamos o seu nome e o seu telefone para registrar o pedido, entrar em contato sobre a entrega
+            e permitir que você acompanhe o andamento.
+          </p>
         </section>
 
+        <section id="bloco-tipo" class="bloco-form" hidden>
+          <h2>Como você quer receber?</h2>
+          <div class="opcoes-pagamento" role="radiogroup" aria-label="Como receber o pedido">
+            <label class="opcao-pagamento">
+              <input type="radio" name="tipo" value="entrega" checked>
+              <span><i class="bi bi-bicycle"></i> Entrega</span>
+            </label>
+            <label class="opcao-pagamento">
+              <input type="radio" name="tipo" value="retirada">
+              <span><i class="bi bi-shop"></i> Retirar no local</span>
+            </label>
+          </div>
+        </section>
+
+        <section id="bloco-retirada" class="bloco-form" hidden>
+          <h2>Retirada no local</h2>
+          <p id="retirada-endereco"></p>
+          <p id="retirada-obs" class="nota"></p>
+          <p id="retirada-prazo" class="nota"></p>
+        </section>
+
+        <fieldset id="bloco-entrega" class="grupo-formulario">
         <section class="bloco-form">
           <h2>Endereço de entrega</h2>
           <p class="nota">Entregamos somente em Joanópolis.</p>
@@ -93,6 +119,7 @@
             </div>
           </div>
         </section>
+        </fieldset>
 
         <section class="bloco-form">
           <h2 id="titulo-pagamento">Forma de pagamento</h2>

@@ -638,3 +638,124 @@ html {
   opacity: 0.7;
   cursor: not-allowed;
 }
+
+/* ---------- Acompanhar pelo telefone ---------- */
+.filtros-opcionais {
+  margin-top: 12px;
+}
+
+.filtros-opcionais summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filtros-opcionais .campos {
+  margin-top: 12px;
+}
+
+.linha-lembrar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.linha-lembrar input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--rosa);
+}
+
+.acoes-consulta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lista-pedidos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.cartao-pedido {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--rosa-claro);
+  border-radius: var(--raio-pequeno);
+  background: var(--branco);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cartao-pedido:hover {
+  background: color-mix(in srgb, var(--rosa-claro) 25%, var(--branco));
+}
+
+.cartao-pedido__info {
+  display: flex;
+  flex-direction: column;
+}
+
+.cartao-pedido__info span {
+  font-size: 0.85rem;
+}
+
+.cartao-pedido__lado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+#btn-voltar-lista {
+  margin-bottom: 12px;
+}
+
+/* Rodapé sempre no fim da tela, mesmo quando o conteúdo é curto */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.rodape {
+  margin-top: auto;
+}
+
+.bloco-form .campos + .nota {
+  margin: 12px 0 0;
+}
+
+.grupo-formulario {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.bloco-retirada {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 2px solid #3ce4e6;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.bloco-retirada h3 {
+  margin: 0 0 6px;
+}
+
+.bloco-retirada p {
+  margin: 4px 0;
+}

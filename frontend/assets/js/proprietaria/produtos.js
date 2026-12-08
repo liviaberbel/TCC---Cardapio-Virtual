@@ -88,13 +88,7 @@ function criarLinha(produto) {
 
   // Salva sozinho quando a proprietária muda o número e sai do campo (ou aperta Enter)
   campo.addEventListener("change", async () => {
-    const quantidade = Number.parseInt(campo.value, 10);
-
-    if (Number.isNaN(quantidade) || quantidade < 0) {
-      campo.value = produto.quantidade;
-      mostrarErro("Informe uma quantidade válida (zero ou mais).");
-      return;
-    }
+  const quantidade = lerQuantidade(campo.value);
 
     try {
       await atualizarQuantidade(produto.id, quantidade);

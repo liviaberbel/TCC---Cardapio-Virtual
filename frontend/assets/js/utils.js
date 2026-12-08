@@ -95,17 +95,31 @@ function produtoCombinaComBusca(produto, termo) {
 }
 
 const STATUS_PEDIDO = {
-  recebido:  { texto: "Recebido", proximo: "preparo" },
-  preparo:   { texto: "Em preparo", proximo: "entrega" },
-  entrega:   { texto: "Saiu para entrega", proximo: "entregue" },
-  entregue:  { texto: "Entregue", proximo: null },
-  cancelado: { texto: "Cancelado", proximo: null }
+  recebido: { texto: "Recebido", proximo: "preparo" },
+  preparo: { texto: "Em preparo", proximo: "entrega" }, // na retirada, o próximo é "pronto" (ver proximoStatus)
+  entrega: { texto: "Saiu para entrega", proximo: "entregue" },
+  pronto: { texto: "Pronto para retirada", proximo: "entregue" },
+  entregue: { texto: "Entregue", proximo: null },
+  cancelado: { texto: "Cancelado", proximo: null },
+  finalizado: { texto: "Finalizado", proximo: null }
 };
 
-function criarSeloStatus(status) {
+// O caminho do status depende do tipo: na retirada, "em preparo" vai para "pronto"
+function proximoStatus(pedido) {
+  if (pedido.tipo === "retirada" && pedido.status === "preparo") return "pronto";
+  return STATUS_PEDIDO[pedido.status]?.proximo ?? null;
+}
+
+// Texto do status; na retirada, o final é "Retirado"
+function textoDoStatus(status, tipo) {
+  if (tipo === "retirada" && status === "entregue") return "Retirado";
+  return (STATUS_PEDIDO[status] || { texto: status }).texto;
+}
+
+function criarSeloStatus(status, tipo = "entrega") {
   const selo = document.createElement("span");
   selo.className = `selo selo--${status}`;
-  selo.textContent = (STATUS_PEDIDO[status] || { texto: status }).texto;
+  selo.textContent = textoDoStatus(status, tipo);
   return selo;
 }
 
@@ -405,4 +419,29 @@ function descreverTamanho(produto, { aproximado = true } = {}) {
   if (porcoes) partes.push(porcoes);
 
   return partes.join(" · ");
+}
+
+// Dia de uma data no formato AAAA-MM-DD, pelo relógio do aparelho
+function dataISOLocal(valor) {
+  const d = new Date(valor);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Quantidade em estoque: vazio, ausente ou inválido vale 0 (produto esgotado)
+function lerQuantidade(valor) {
+  const numero = Number.parseInt(valor, 10);
+  return Number.isNaN(numero) || numero < 0 ? 0 : numero;
+}
+
+// O nome digitado combina quando todas as palavras dele (com 3 letras ou mais)
+// aparecem no nome usado no pedido, ignorando maiúsculas e acentos
+function nomeCombina(digitado, nomeDoPedido) {
+  const palavrasDigitadas = normalizarTexto(String(digitado))
+    .split(/\s+/)
+    .filter((palavra) => palavra.length >= 3);
+
+  if (palavrasDigitadas.length === 0) return false;
+
+  const palavrasDoPedido = normalizarTexto(String(nomeDoPedido)).split(/\s+/);
+  return palavrasDigitadas.every((palavra) => palavrasDoPedido.includes(palavra));
 }

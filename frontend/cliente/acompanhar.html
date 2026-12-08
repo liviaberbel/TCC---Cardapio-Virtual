@@ -36,47 +36,90 @@
     <h1>Acompanhar pedido</h1>
 
     <section class="bloco-form">
-      <h2>Consultar pedido</h2>
+      <h2>Consultar seus pedidos</h2>
+
       <form id="form-acompanhar">
-        <div class="campos">
-          <div class="campo">
-            <label for="numero">Número do pedido</label>
-            <input type="number" id="numero" name="numero" min="1" required>
+          <div class="campos">
+            <div class="campo">
+              <label for="telefone">Telefone usado no pedido</label>
+              <input type="tel" id="telefone" name="telefone" placeholder="(11) 91234-5678" required>
+            </div>
+            <div class="campo">
+              <label for="nome">Nome usado no pedido</label>
+              <input type="text" id="nome" name="nome" autocomplete="name" placeholder="Basta o primeiro nome" required>
+            </div>
           </div>
-          <div class="campo">
-            <label for="telefone">Telefone usado no pedido</label>
-            <input type="tel" id="telefone" name="telefone" placeholder="(11) 91234-5678" required>
+
+        <details class="filtros-opcionais">
+          <summary>Procurar um pedido específico (opcional)</summary>
+
+          <div class="campos">
+            <div class="campo">
+              <label for="numero">Número do pedido</label>
+              <input type="number" id="numero" name="numero" min="1">
+            </div>
+            <div class="campo">
+              <label for="data">Data do pedido</label>
+              <input type="date" id="data" name="data">
+            </div>
           </div>
+
+          <p class="nota">
+            Sem data, mostramos os pedidos dos últimos 7 dias. Com a data, mostramos os daquele dia (até 30 dias atrás).
+          </p>
+        </details>
+
+        <label class="linha-lembrar">
+          <input type="checkbox" id="lembrar" checked>
+          <span>Lembrar este telefone neste aparelho</span>
+        </label>
+
+        <div class="acoes-consulta">
+          <button type="submit" class="botao">Consultar</button>
+          <button type="button" id="btn-trocar-telefone" class="botao botao--contorno" hidden>Trocar telefone</button>
         </div>
-        <button type="submit" class="botao" style="margin-top: 16px;">Consultar</button>
       </form>
     </section>
 
     <div id="erro-acompanhar" class="aviso-carrinho" role="alert" hidden></div>
 
+    <section id="lista-pedidos" class="bloco-form" hidden>
+      <h2>Seus pedidos</h2>
+      <ul id="cartoes-pedidos" class="lista-pedidos"></ul>
+    </section>
+
     <section id="resultado" class="bloco-form" hidden>
+      <button type="button" id="btn-voltar-lista" class="botao botao--contorno botao--pequeno" hidden>
+        <i class="bi bi-arrow-left"></i> Todos os pedidos
+      </button>
+
       <div class="res-cabecalho">
         <h2 id="res-titulo"></h2>
         <span id="res-status"></span>
       </div>
       <p id="res-data" class="nota"></p>
 
+      <p id="res-previsao" class="nota" hidden></p>
+
+      <div id="res-retirada" class="bloco-retirada" hidden>
+        <h3>Retirada no local</h3>
+        <p id="res-retirada-endereco"></p>
+        <p id="res-retirada-obs" class="nota"></p>
+      </div>
+
       <ol id="etapas" class="etapas"></ol>
-      <p id="aviso-cancelado" class="aviso-carrinho" hidden>
-        Este pedido foi cancelado. Se tiver dúvidas, fale com a loja pelo WhatsApp.
-      </p>
+      <p id="aviso-cancelado" class="aviso-carrinho" hidden></p>
+
+      <ul id="res-itens" class="resumo__itens"></ul>
 
       <div id="res-linha-desconto" class="resumo__linha" hidden>
         <span>Desconto (cupom)</span>
         <span id="res-desconto"></span>
       </div>
-
       <div id="res-linha-taxa" class="resumo__linha" hidden>
         <span>Taxa de entrega</span>
         <span id="res-taxa"></span>
       </div>
-
-      <ul id="res-itens" class="resumo__itens"></ul>
       <div class="resumo__linha resumo__linha--total">
         <span>Total</span>
         <span id="res-total"></span>
@@ -91,7 +134,7 @@
 
   <footer class="rodape">
     <div class="container">
-      <p>Gordelícias da Lari · Confeitaria artesanal</p>
+      <p>Gordelicias da Lari · Confeitaria artesanal</p>
     </div>
   </footer>
 

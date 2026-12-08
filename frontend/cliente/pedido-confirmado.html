@@ -35,6 +35,7 @@
         <span id="dado-total"></span>
         <span id="dado-pagamento"></span>
         <span id="dado-previsao"></span>
+        <span id="dado-retirada"></span>
       </div>
 
       <a id="btn-whatsapp" class="botao botao--secundario" target="_blank" rel="noopener">
@@ -72,8 +73,15 @@
       document.getElementById("dado-total").textContent = `Total: ${formatarPreco(pedido.total)}`;
       document.getElementById("dado-pagamento").textContent =
         `Pagamento: ${formas[pedido.pagamento] || pedido.pagamento}`;
-      document.getElementById("dado-previsao").textContent =
-        pedido.previsao ? `Previsão de entrega: ${pedido.previsao}` : "";
+      const retirando = pedido.tipo === "retirada";
+
+      document.getElementById("dado-previsao").textContent = pedido.previsao
+        ? (retirando ? `Pronto para retirada em ${pedido.previsao}` : `Previsão de entrega: ${pedido.previsao}`)
+        : "";
+
+      document.getElementById("dado-retirada").textContent = retirando && pedido.retirada
+        ? `Retire em: ${pedido.retirada.endereco}${pedido.retirada.observacao ? ` (${pedido.retirada.observacao})` : ""}`
+        : "";
 
       const texto = encodeURIComponent(`Olá! Fiz o pedido nº ${pedido.numero} pelo cardápio virtual.`);
       document.getElementById("btn-whatsapp").href =

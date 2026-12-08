@@ -25,12 +25,85 @@
         <h1 class="titulo-pagina">Pedidos</h1>
         <p class="subtitulo-pagina">Pedidos recebidos, do mais recente para o mais antigo.</p>
       </div>
+      <div id="alerta-novos" class="alerta-novos" role="alert" hidden>
+        <span id="texto-alerta-novos"></span>
+        <button type="button" id="btn-silenciar" class="botao botao--pequeno botao--contorno">Silenciar</button>
+      </div>
       <button type="button" id="btn-atualizar" class="botao botao--contorno">
         <i class="bi bi-arrow-clockwise"></i> Atualizar
       </button>
     </div>
 
     <div id="erro-pedidos" class="mensagem-erro" role="alert" hidden></div>
+
+    <section class="bloco-interno bloco-acompanhamento">
+      <label class="interruptor">
+        <input type="checkbox" id="chave-acompanhamento" checked>
+        <span class="interruptor__trilho"></span>
+        <span>Atualizar o andamento dos pedidos hoje</span>
+      </label>
+      <p id="texto-acompanhamento" class="nota"></p>
+    </section>
+
+    <section class="bloco-interno bloco-som">
+      <label class="interruptor">
+        <input type="checkbox" id="chave-som" checked>
+        <span class="interruptor__trilho"></span>
+        <span>Som de novo pedido</span>
+      </label>
+      <p id="texto-som" class="nota"></p>
+      <div class="acoes-impressao">
+        <button type="button" id="btn-testar-som" class="botao botao--contorno botao--pequeno">
+          <i class="bi bi-volume-up"></i> Testar som
+        </button>
+      </div>
+    </section>
+
+    <section class="bloco-interno bloco-impressao">
+  <label class="interruptor">
+    <input type="checkbox" id="chave-impressao">
+    <span class="interruptor__trilho"></span>
+    <span>Imprimir automaticamente os novos pedidos</span>
+  </label>
+  <p id="texto-impressao" class="nota"></p>
+
+  <div class="acoes-impressao">
+    <button type="button" id="btn-testar-impressao" class="botao botao--contorno botao--pequeno">
+      <i class="bi bi-printer"></i> Imprimir uma comanda de teste
+    </button>
+  </div>
+
+  <details class="guia-impressao">
+    <summary>Como configurar a impressão automática (Windows)</summary>
+    <ol>
+      <li>
+        Deixe a impressora da loja como <strong>padrão</strong> do Windows: em Configurações, Bluetooth e dispositivos,
+        Impressoras e scanners, escolha a impressora e clique em “Definir como padrão”. Se aparecer a opção
+        “Permitir que o Windows gerencie minha impressora padrão”, desligue-a.
+      </li>
+      <li>
+        Na área de trabalho, <strong>copie o atalho do Google Chrome</strong> (Ctrl + C e Ctrl + V) e
+        renomeie a cópia para “Chrome da loja”.
+      </li>
+      <li>
+        Clique com o botão direito na cópia, escolha <strong>Propriedades</strong> e, no campo <strong>Destino</strong>,
+        depois do texto que já existe, dê um espaço e acrescente <code>--kiosk-printing</code>. Clique em OK.
+      </li>
+      <li>
+        <strong>Feche todas as janelas do Chrome</strong> e abra o site pelo atalho novo, “Chrome da loja”.
+        Entre na área da proprietária, abra Pedidos e ligue a chave acima.
+      </li>
+      <li>
+        Clique em “Imprimir uma comanda de teste”: ela deve sair direto na impressora, sem janela.
+        Se a impressora for de bobina, escolha “Bobina 80 mm” no seletor de papel da janela de detalhes de um pedido.
+      </li>
+    </ol>
+    <p class="nota">
+      Por esse atalho, tudo o que for impresso no Chrome sai direto na impressora padrão, sem perguntar.
+      Use o atalho comum para o resto. A tela de Pedidos precisa ficar aberta, e a janela não pode ficar minimizada.
+    </p>
+  </details>
+</section>
 
     <div id="aviso-novo-pedido" class="aviso" role="status" hidden></div>
 
@@ -48,7 +121,9 @@
           <option value="recebido">Recebido</option>
           <option value="preparo">Em preparo</option>
           <option value="entrega">Saiu para entrega</option>
+          <option value="pronto">Pronto para retirada</option>
           <option value="entregue">Entregue</option>
+          <option value="finalizado">Finalizado</option>
           <option value="cancelado">Cancelado</option>
         </select>
 

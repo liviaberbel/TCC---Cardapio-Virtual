@@ -4,6 +4,8 @@ const erroPedidos = document.getElementById("erro-pedidos");
 const campoBusca = document.getElementById("busca-pedidos");
 const filtroStatus = document.getElementById("filtro-status");
 const dialogo = document.getElementById("detalhes-pedido");
+const chaveAcompanhamento = document.getElementById("chave-acompanhamento");
+const textoAcompanhamento = document.getElementById("texto-acompanhamento");
 
 const nomesPagamento = {
   pix: "Pix",
@@ -13,23 +15,67 @@ const nomesPagamento = {
 };
 
 // Status que ainda precisam de atenção da proprietária
-const ANDAMENTO = ["recebido", "preparo", "entrega"];
+const ANDAMENTO = ["recebido", "preparo", "entrega", "pronto"];
 
 // Texto do botão rápido da tabela, conforme a próxima etapa
-const ROTULOS_AVANCAR = {
-  preparo: "Iniciar preparo",
-  entrega: "Saiu para entrega",
-  entregue: "Marcar como entregue"
+// Texto do botão rápido da tabela, conforme a próxima etapa e o tipo do pedido
+function rotuloDeAvancar(pedido, proximo) {
+  if (proximo === "preparo") return "Iniciar preparo";
+  if (proximo === "entrega") return "Saiu para entrega";
+  if (proximo === "pronto") return "Pronto para retirada";
+  if (proximo === "entregue") return pedido.tipo === "retirada" ? "Marcar como retirado" : "Marcar como entregue";
+  return "Avançar";
 };
 
 const tituloOriginal = document.title;
 
 let todosPedidos = [];
 let pedidoAberto = null; // pedido que está na janela de detalhes
+let acompanhamentoLigado = true; // se hoje a proprietária está atualizando o andamento
+let maiorNumeroConhecido = 0; // maior número de pedido já visto, para achar os novos
 
 function nomePagamento(forma) {
   return nomesPagamento[forma] || forma;
 }
+
+/* ---------- Chave do acompanhamento ---------- */
+function mostrarEstadoAcompanhamento() {
+  chaveAcompanhamento.checked = acompanhamentoLigado;
+
+  textoAcompanhamento.textContent = acompanhamentoLigado
+    ? "Ligado: os clientes veem cada etapa do pedido, e você atualiza o status pelos botões da lista."
+    : "Desligado: os clientes veem só “Pedido recebido” e você não precisa atualizar o status (só cancelar, se for preciso). " +
+      "Os pedidos que já estavam em andamento mantêm o último status e, no dia seguinte, os que não foram entregues ou cancelados aparecem como finalizados.";
+}
+
+// Confere se a chave foi mudada em outro aparelho (ou se virou o dia)
+async function sincronizarAcompanhamento() {
+  const config = await buscarAcompanhamento();
+
+  if (config.ligado !== acompanhamentoLigado) {
+    acompanhamentoLigado = config.ligado;
+    mostrarEstadoAcompanhamento();
+    aplicarBusca();
+  }
+}
+
+chaveAcompanhamento.addEventListener("change", async () => {
+  const ligar = chaveAcompanhamento.checked;
+
+  try {
+    await salvarAcompanhamento(ligar);
+    acompanhamentoLigado = ligar;
+    mostrarEstadoAcompanhamento();
+    aplicarBusca();
+
+    mostrarToast(ligar
+      ? "Acompanhamento ligado: os clientes veem cada etapa do pedido."
+      : "Acompanhamento desligado: os clientes veem só “Pedido recebido”.", "info");
+  } catch (erro) {
+    chaveAcompanhamento.checked = acompanhamentoLigado;
+    mostrarToast(erro.message, "erro");
+  }
+});
 
 /* ---------- Janela de detalhes ---------- */
 function criarBloco(titulo) {
@@ -76,19 +122,23 @@ async function mudarStatus(pedido, novoStatus) {
 
 function criarBlocoStatus(pedido) {
   const bloco = criarBloco("Status do pedido");
-  bloco.appendChild(criarSeloStatus(pedido.status));
+    bloco.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
 
-  const proximo = STATUS_PEDIDO[pedido.status]?.proximo;
+  const proximo = proximoStatus(pedido);
   if (!proximo) return bloco; // pedido finalizado: sem ações
 
   const acoes = document.createElement("div");
   acoes.className = "detalhe-acoes";
 
-  const avancar = document.createElement("button");
-  avancar.type = "button";
-  avancar.className = "botao botao--pequeno";
-  avancar.textContent = `Marcar como "${STATUS_PEDIDO[proximo].texto}"`;
-  avancar.addEventListener("click", () => mudarStatus(pedido, proximo));
+  // Com o acompanhamento desligado, só o cancelamento fica disponível
+  if (acompanhamentoLigado) {
+    const avancar = document.createElement("button");
+    avancar.type = "button";
+    avancar.className = "botao botao--pequeno";
+    avancar.textContent = `Marcar como "${textoDoStatus(proximo, pedido.tipo)}"`;
+    avancar.addEventListener("click", () => mudarStatus(pedido, proximo));
+    acoes.appendChild(avancar);
+  }
 
   const cancelar = document.createElement("button");
   cancelar.type = "button";
@@ -99,14 +149,20 @@ function criarBlocoStatus(pedido) {
       mudarStatus(pedido, "cancelado");
     }
   });
+  acoes.appendChild(cancelar);
 
-  acoes.append(avancar, cancelar);
   bloco.appendChild(acoes);
+
+  if (!acompanhamentoLigado) {
+    bloco.appendChild(criarParagrafo("O andamento está desligado hoje: só é possível cancelar o pedido."));
+  }
+
   return bloco;
 }
 
 function abrirDetalhes(pedido) {
   pedidoAberto = pedido;
+  marcarComoVisto(pedido.numero); // abrir o pedido silencia o alerta dele
   document.getElementById("detalhes-titulo").textContent = `Pedido #${pedido.numero}`;
 
   const corpo = document.getElementById("detalhes-corpo");
@@ -117,6 +173,13 @@ function abrirDetalhes(pedido) {
   cliente.appendChild(criarParagrafo(pedido.cliente.nome));
   cliente.appendChild(criarParagrafo(pedido.cliente.telefone));
 
+  const ordemDoCliente = pedido.cliente.pedidosDoCliente;
+  if (ordemDoCliente && pedido.status !== "cancelado") {
+    cliente.appendChild(criarParagrafo(
+      ordemDoCliente === 1 ? "Primeiro pedido deste cliente" : `${ordemDoCliente}º pedido deste cliente`
+    ));
+  }
+
   const whatsapp = document.createElement("a");
   whatsapp.className = "botao botao--secundario";
   whatsapp.target = "_blank";
@@ -125,17 +188,24 @@ function abrirDetalhes(pedido) {
   whatsapp.innerHTML = `<i class="bi bi-whatsapp"></i> Chamar no WhatsApp`;
   cliente.appendChild(whatsapp);
 
-  // Entrega
-  const e = pedido.endereco;
-  const entrega = criarBloco("Entrega");
-  entrega.appendChild(criarParagrafo(`${e.rua}, ${e.numero}${e.complemento ? ` - ${e.complemento}` : ""}`));
-  entrega.appendChild(criarParagrafo(e.bairro));
-  entrega.appendChild(criarParagrafo(`Joanópolis${e.cep ? ` · CEP ${formatarCep(e.cep)}` : ""}`));
-  if (e.referencia) entrega.appendChild(criarParagrafo(`Referência: ${e.referencia}`));
-  if (e.bairroConfirmado === false) {
-    entrega.appendChild(criarParagrafo(
-      "Atenção: o bairro foi informado pelo cliente e não pôde ser confirmado pelo CEP. Confira o endereço antes de entregar."
-    ));
+   // Entrega ou retirada
+  let entrega;
+
+  if (pedido.tipo === "retirada") {
+    entrega = criarBloco("Retirada no local");
+    entrega.appendChild(criarParagrafo("O cliente vem buscar na loja. Não há taxa de entrega."));
+  } else {
+    const e = pedido.endereco;
+    entrega = criarBloco("Entrega");
+    entrega.appendChild(criarParagrafo(`${e.rua}, ${e.numero}${e.complemento ? ` - ${e.complemento}` : ""}`));
+    entrega.appendChild(criarParagrafo(e.bairro));
+    entrega.appendChild(criarParagrafo(`Joanópolis${e.cep ? ` · CEP ${formatarCep(e.cep)}` : ""}`));
+    if (e.referencia) entrega.appendChild(criarParagrafo(`Referência: ${e.referencia}`));
+    if (e.bairroConfirmado === false) {
+      entrega.appendChild(criarParagrafo(
+        "Atenção: o bairro foi informado pelo cliente e não pôde ser confirmado pelo CEP. Confira o endereço antes de entregar."
+      ));
+    }
   }
 
   // Pagamento
@@ -168,7 +238,7 @@ function abrirDetalhes(pedido) {
     ));
   }
 
-  if (pedido.taxaEntrega !== undefined) {
+  if (pedido.tipo !== "retirada" && pedido.taxaEntrega !== undefined) {
     blocos.push(criarLinhaDupla(
       "Taxa de entrega",
       pedido.taxaEntrega > 0 ? formatarPreco(pedido.taxaEntrega) : "Grátis",
@@ -200,7 +270,7 @@ dialogo.addEventListener("click", (evento) => {
 // Avança o pedido uma etapa direto pela tabela
 async function avancarDaTabela(pedido, proximo, botao) {
   if (proximo === "entregue" &&
-      !confirm(`Marcar o pedido #${pedido.numero} como entregue? Depois disso, o status não muda mais.`)) {
+      !confirm(`Marcar o pedido #${pedido.numero} como ${pedido.tipo === "retirada" ? "retirado" : "entregue"}? Depois disso, o status não muda mais.`)) {
     return;
   }
 
@@ -210,7 +280,7 @@ async function avancarDaTabela(pedido, proximo, botao) {
     await atualizarStatusPedido(pedido.numero, proximo);
     pedido.status = proximo;
     aplicarBusca();
-    mostrarToast(`Pedido #${pedido.numero}: ${STATUS_PEDIDO[proximo].texto}`, "sucesso");
+    mostrarToast(`Pedido #${pedido.numero}: ${textoDoStatus(proximo, pedido.tipo)}`, "sucesso");
   } catch (erro) {
     botao.disabled = false;
     mostrarToast(erro.message, "erro");
@@ -233,20 +303,27 @@ function criarLinha(pedido) {
   });
 
   const celulaStatus = document.createElement("td");
-  celulaStatus.appendChild(criarSeloStatus(pedido.status));
+  celulaStatus.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
+
+  if (pedido.tipo === "retirada") {
+    const tag = document.createElement("span");
+    tag.className = "tag-tipo";
+    tag.textContent = "Retirada";
+    celulaStatus.append(document.createElement("br"), tag);
+  }
   linha.appendChild(celulaStatus);
 
   const celulaAcoes = document.createElement("td");
   const acoes = document.createElement("div");
   acoes.className = "acoes-linha";
 
-  // Botão rápido: leva o pedido para a próxima etapa
-  const proximo = STATUS_PEDIDO[pedido.status]?.proximo;
-  if (proximo) {
+  // Botão rápido: leva o pedido para a próxima etapa (some quando o acompanhamento está desligado)
+  const proximo = proximoStatus(pedido);
+  if (proximo && acompanhamentoLigado) {
     const avancar = document.createElement("button");
     avancar.type = "button";
     avancar.className = "botao botao--pequeno";
-    avancar.textContent = ROTULOS_AVANCAR[proximo] || "Avançar";
+    avancar.textContent = rotuloDeAvancar(pedido, proximo);
     avancar.addEventListener("click", () => avancarDaTabela(pedido, proximo, avancar));
     acoes.appendChild(avancar);
   }
@@ -323,6 +400,7 @@ async function carregarPedidos() {
 
   try {
     todosPedidos = await listarPedidos();
+    maiorNumeroConhecido = Math.max(0, ...todosPedidos.map((pedido) => pedido.numero));
     aplicarBusca();
   } catch (erro) {
     erroPedidos.textContent = erro.message;
@@ -396,20 +474,34 @@ function montarComanda(pedido) {
 
   const cliente = secaoDaComanda("Cliente", pedido.cliente.nome, pedido.cliente.telefone);
 
-  const e = pedido.endereco;
-  const linhasEndereco = [
-    `${e.rua}, ${e.numero}${e.complemento ? ` - ${e.complemento}` : ""}`,
-    `${e.bairro} · Joanópolis${e.cep ? ` · CEP ${formatarCep(e.cep)}` : ""}`
-  ];
-  if (e.referencia) linhasEndereco.push(`Referência: ${e.referencia}`);
-  if (e.bairroConfirmado === false) {
-    linhasEndereco.push("ATENÇÃO: bairro não confirmado pelo CEP. Conferir o endereço.");
+    let entrega;
+
+  if (pedido.tipo === "retirada") {
+    entrega = secaoDaComanda("Retirada", "RETIRADA NO LOCAL");
+  } else {
+    const e = pedido.endereco;
+    const linhasEndereco = [
+      `${e.rua}, ${e.numero}${e.complemento ? ` - ${e.complemento}` : ""}`,
+      `${e.bairro} · Joanópolis${e.cep ? ` · CEP ${formatarCep(e.cep)}` : ""}`
+    ];
+    if (e.referencia) linhasEndereco.push(`Referência: ${e.referencia}`);
+    if (e.bairroConfirmado === false) {
+      linhasEndereco.push("ATENÇÃO: bairro não confirmado pelo CEP. Conferir o endereço.");
+    }
+    entrega = secaoDaComanda("Entrega", ...linhasEndereco);
   }
-  const entrega = secaoDaComanda("Entrega", ...linhasEndereco);
 
   const listaItens = document.createElement("div");
   pedido.itens.forEach((item) => {
     listaItens.appendChild(linhaDaComanda(`${item.quantidade}x ${item.nome}`, formatarPreco(item.preco * item.quantidade)));
+
+    // Categoria do item (pedidos antigos não têm)
+    if (item.categoria) {
+      const categoria = document.createElement("p");
+      categoria.className = "comanda__categoria";
+      categoria.textContent = `Categoria: ${item.categoria}`;
+      listaItens.appendChild(categoria);
+    }
   });
   const itens = secaoDaComanda("Itens", listaItens);
 
@@ -420,7 +512,7 @@ function montarComanda(pedido) {
   if (pedido.desconto > 0) {
     valores.appendChild(linhaDaComanda(`Desconto (cupom ${pedido.cupom})`, `− ${formatarPreco(pedido.desconto)}`));
   }
-  if (pedido.taxaEntrega !== undefined) {
+  if (pedido.tipo !== "retirada" && pedido.taxaEntrega !== undefined) {
     valores.appendChild(linhaDaComanda(
       "Taxa de entrega",
       pedido.taxaEntrega > 0 ? formatarPreco(pedido.taxaEntrega) : "Grátis"
@@ -474,8 +566,166 @@ document.getElementById("btn-imprimir").addEventListener("click", () => {
   if (pedidoAberto) imprimirPedido(pedidoAberto);
 });
 
+/* ---------- Som de novo pedido ---------- */
+const CHAVE_SOM = "somNovoPedido"; // "desligado" quando desligado neste aparelho (o padrão é ligado)
+const chaveSom = document.getElementById("chave-som");
+const textoSom = document.getElementById("texto-som");
+const alertaNovos = document.getElementById("alerta-novos");
+const textoAlertaNovos = document.getElementById("texto-alerta-novos");
+
+let contextoAudio = null;
+let somLiberado = false;
+let temporizadorSom = null;
+const pedidosSemVer = new Set(); // pedidos novos que ainda não foram abertos
+
+function somLigado() {
+  return localStorage.getItem(CHAVE_SOM) !== "desligado";
+}
+
+function obterContextoAudio() {
+  if (!contextoAudio) {
+    const Contexto = window.AudioContext || window.webkitAudioContext;
+    if (!Contexto) return null;
+    contextoAudio = new Contexto();
+  }
+  return contextoAudio;
+}
+
+function mostrarEstadoSom() {
+  if (chaveSom) chaveSom.checked = somLigado();
+  if (!textoSom) return;
+
+  if (!somLigado()) {
+    textoSom.textContent = "Desligado neste aparelho.";
+  } else if (!somLiberado) {
+    textoSom.textContent = "Ligado. Clique uma vez em qualquer lugar da página para o navegador liberar o som.";
+  } else {
+    textoSom.textContent = "Ligado: toca quando chega um pedido novo e repete a cada 30 segundos até você abrir o pedido.";
+  }
+}
+
+// O navegador só libera o som depois que a pessoa clica ou digita na página
+async function liberarSom() {
+  const ctx = obterContextoAudio();
+  if (!ctx) return;
+
+  try {
+    await ctx.resume();
+  } catch (erro) {
+    // continua sem som
+  }
+
+  somLiberado = ctx.state === "running";
+  mostrarEstadoSom();
+}
+
+["pointerdown", "keydown"].forEach((evento) => {
+  document.addEventListener(evento, liberarSom, { once: true });
+});
+
+function tocarNota(frequencia, inicio, duracao) {
+  const ctx = contextoAudio;
+  const agora = ctx.currentTime;
+
+  const oscilador = ctx.createOscillator();
+  const ganho = ctx.createGain();
+
+  oscilador.type = "sine";
+  oscilador.frequency.value = frequencia;
+
+  ganho.gain.setValueAtTime(0.0001, agora + inicio);
+  ganho.gain.exponentialRampToValueAtTime(0.4, agora + inicio + 0.02);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, agora + inicio + duracao);
+
+  oscilador.connect(ganho).connect(ctx.destination);
+  oscilador.start(agora + inicio);
+  oscilador.stop(agora + inicio + duracao + 0.05);
+}
+
+// Sinal de novo pedido: três notas subindo
+function tocarSomNovoPedido() {
+  const ctx = obterContextoAudio();
+  if (!ctx || ctx.state !== "running") return;
+
+  tocarNota(659, 0, 0.25);
+  tocarNota(784, 0.28, 0.25);
+  tocarNota(988, 0.56, 0.45);
+}
+
+function atualizarAlertaNovos() {
+  if (!alertaNovos) return;
+
+  const total = pedidosSemVer.size;
+  alertaNovos.hidden = total === 0;
+
+  if (total > 0) {
+    textoAlertaNovos.textContent = total === 1
+      ? "1 pedido novo esperando por você."
+      : `${total} pedidos novos esperando por você.`;
+  }
+}
+
+function pararAlertaSonoro() {
+  clearInterval(temporizadorSom);
+  temporizadorSom = null;
+}
+
+// Quando ela abre o pedido (ou ele muda de status), o alerta dele para
+function marcarComoVisto(numero) {
+  if (pedidosSemVer.delete(numero)) atualizarAlertaNovos();
+  if (pedidosSemVer.size === 0) pararAlertaSonoro();
+}
+
+function iniciarAlertaSonoro() {
+  if (!somLigado()) return;
+
+  tocarSomNovoPedido();
+  if (temporizadorSom) return;
+
+  // Repete a cada 30 segundos até ela abrir os pedidos novos
+  temporizadorSom = setInterval(() => {
+    pedidosSemVer.forEach((numero) => {
+      const pedido = todosPedidos.find((p) => p.numero === numero);
+      if (!pedido || pedido.status !== "recebido") pedidosSemVer.delete(numero);
+    });
+    atualizarAlertaNovos();
+
+    if (pedidosSemVer.size === 0) {
+      pararAlertaSonoro();
+      return;
+    }
+
+    tocarSomNovoPedido();
+  }, 30000);
+}
+
+document.getElementById("btn-silenciar")?.addEventListener("click", () => {
+  pedidosSemVer.clear();
+  atualizarAlertaNovos();
+  pararAlertaSonoro();
+});
+
+chaveSom?.addEventListener("change", async () => {
+  if (chaveSom.checked) {
+    localStorage.removeItem(CHAVE_SOM);
+    await liberarSom();
+  } else {
+    localStorage.setItem(CHAVE_SOM, "desligado");
+    pararAlertaSonoro();
+  }
+
+  mostrarEstadoSom();
+});
+
+document.getElementById("btn-testar-som")?.addEventListener("click", async () => {
+  await liberarSom();
+  tocarSomNovoPedido();
+});
+
 /* ---------- Atualização automática e aviso de novo pedido ---------- */
-function avisarNovoPedido(quantidade) {
+function avisarNovoPedido(novosPedidos) {
+  const quantidade = novosPedidos.length;
+
   mostrarToast(
     quantidade === 1 ? "Chegou 1 novo pedido!" : `Chegaram ${quantidade} novos pedidos!`,
     "info",
@@ -486,31 +736,193 @@ function avisarNovoPedido(quantidade) {
   if (document.hidden) {
     document.title = `(${quantidade}) Novo pedido · ${tituloOriginal}`;
   }
+
+  novosPedidos.forEach((pedido) => pedidosSemVer.add(pedido.numero));
+  atualizarAlertaNovos();
+  iniciarAlertaSonoro();
+}
+
+async function atualizarPedidos() {
+  try {
+    await sincronizarAcompanhamento();
+  } catch (erro) {
+    // se não der para conferir a chave agora, tenta de novo no próximo ciclo
+  }
+
+  const pedidos = await listarPedidos();
+
+  // Acha os pedidos novos mesmo com a janela de detalhes aberta
+  const novosPedidos = pedidos.filter((pedido) => pedido.numero > maiorNumeroConhecido);
+  maiorNumeroConhecido = Math.max(maiorNumeroConhecido, ...pedidos.map((pedido) => pedido.numero));
+
+  if (novosPedidos.length > 0) avisarNovoPedido(novosPedidos);
+
+  // A tabela só é redesenhada com a janela de detalhes fechada
+  if (!dialogo.open && dadosMudaram("pedidos", pedidos)) {
+    todosPedidos = pedidos;
+    aplicarBusca();
+  }
+}
+
+let atualizandoPedidos = false;
+
+// Temporizador próprio (e não o de atualização das telas), para continuar
+// conferindo mesmo com a aba em segundo plano
+async function ciclo() {
+  if (atualizandoPedidos) return;
+
+  atualizandoPedidos = true;
+  try {
+    await atualizarPedidos();
+  } catch (erro) {
+    // tenta de novo no próximo ciclo
+  } finally {
+    atualizandoPedidos = false;
+  }
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) document.title = tituloOriginal;
+  if (!document.hidden) {
+    document.title = tituloOriginal;
+    ciclo();
+  }
 });
 
-async function atualizarPedidos() {
-  const pedidos = await listarPedidos();
-  if (!dadosMudaram("pedidos", pedidos)) return;
+/* ---------- Impressão automática dos novos pedidos ---------- */
+const CHAVE_IMPRESSAO = "impressaoAutomatica"; // "ligada" quando ativa neste aparelho
+const CHAVE_IMPRESSAO_DESDE = "impressaoAutomaticaDesde"; // quando a chave foi ligada
+const CHAVE_IMPRESSOS = "pedidosImpressos"; // números dos pedidos que já saíram neste aparelho
 
-  const maiorNumeroAntes = Math.max(0, ...todosPedidos.map((pedido) => pedido.numero));
-  const novos = pedidos.filter((pedido) => pedido.numero > maiorNumeroAntes).length;
+const chaveImpressao = document.getElementById("chave-impressao");
+const textoImpressao = document.getElementById("texto-impressao");
+let imprimindoFila = false;
 
-  todosPedidos = pedidos;
-  aplicarBusca();
+const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
-  if (novos > 0) avisarNovoPedido(novos);
+function impressaoAutomaticaLigada() {
+  return localStorage.getItem(CHAVE_IMPRESSAO) === "ligada";
 }
 
+function lerImpressos() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_IMPRESSOS)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function marcarImpresso(numero) {
+  const impressos = lerImpressos();
+  if (!impressos.includes(numero)) impressos.push(numero);
+  localStorage.setItem(CHAVE_IMPRESSOS, JSON.stringify(impressos.slice(-300)));
+}
+
+function mostrarEstadoImpressao() {
+  const ligada = impressaoAutomaticaLigada();
+  if (chaveImpressao) chaveImpressao.checked = ligada;
+
+  if (textoImpressao) {
+    textoImpressao.textContent = ligada
+      ? "Ligada neste aparelho: cada novo pedido sai na impressora padrão. Deixe esta tela aberta."
+      : "Desligada. Ligue só no aparelho que tem a impressora da loja (veja “Como configurar” abaixo).";
+  }
+}
+
+// Pedidos de hoje, criados depois de a impressão ser ligada e que ainda não saíram
+function pedidosParaImprimir(pedidos) {
+  const desde = new Date(localStorage.getItem(CHAVE_IMPRESSAO_DESDE) || Date.now());
+  const impressos = lerImpressos();
+
+  return pedidos
+    .filter((pedido) =>
+      pedido.status !== "cancelado" &&
+      dataISOLocal(pedido.data) === hojeISO() &&
+      new Date(pedido.data) > desde &&
+      !impressos.includes(pedido.numero)
+    )
+    .sort((a, b) => a.numero - b.numero);
+}
+
+async function verificarImpressao() {
+  if (!impressaoAutomaticaLigada() || imprimindoFila) return;
+
+  imprimindoFila = true;
+
+  try {
+    const pedidos = await listarPedidos();
+
+    for (const pedido of pedidosParaImprimir(pedidos)) {
+      marcarImpresso(pedido.numero); // marca antes, para não repetir se algo falhar no meio
+      imprimirPedido(pedido);
+      await esperar(1500); // dá tempo de uma comanda sair antes da próxima
+    }
+  } catch (erro) {
+    // tenta de novo no próximo ciclo
+  } finally {
+    imprimindoFila = false;
+  }
+}
+
+chaveImpressao?.addEventListener("change", () => {
+  if (chaveImpressao.checked) {
+    localStorage.setItem(CHAVE_IMPRESSAO, "ligada");
+    localStorage.setItem(CHAVE_IMPRESSAO_DESDE, new Date().toISOString());
+    mostrarToast("Impressão automática ligada: os próximos pedidos serão impressos.", "info");
+  } else {
+    localStorage.removeItem(CHAVE_IMPRESSAO);
+    mostrarToast("Impressão automática desligada.", "info");
+  }
+
+  mostrarEstadoImpressao();
+});
+
+document.getElementById("btn-testar-impressao")?.addEventListener("click", () => {
+  imprimirPedido({
+    numero: 0,
+    data: new Date().toISOString(),
+    status: "recebido",
+    cliente: { nome: "Cliente de teste", telefone: "(11) 91234-5678" },
+    endereco: {
+      cep: "12345678",
+      rua: "Rua de Teste",
+      numero: "123",
+      complemento: "",
+      bairro: "Centro",
+      referencia: "",
+      bairroConfirmado: true
+    },
+    pagamento: { forma: "pix", troco: "" },
+    observacoes: "Esta é uma comanda de teste.",
+    itens: [{ nome: "Brownie de teste", categoria: "Brownies", preco: 8, quantidade: 2 }],
+    subtotal: 16,
+    desconto: 0,
+    taxaEntrega: 5,
+    total: 21
+  });
+});
+
 /* ---------- Início ---------- */
+async function iniciar() {
+  try {
+    const config = await buscarAcompanhamento();
+    acompanhamentoLigado = config.ligado;
+  } catch (erro) {
+    // sem conseguir consultar, mantém o padrão (ligado)
+  }
+
+  mostrarEstadoAcompanhamento();
+  mostrarEstadoSom();
+  mostrarEstadoImpressao();
+
+  await carregarPedidos();
+
+  setInterval(ciclo, 10000);
+  setInterval(verificarImpressao, 10000);
+  verificarImpressao();
+}
+
 campoBusca.addEventListener("input", aplicarBusca);
 filtroStatus.addEventListener("change", aplicarBusca);
 document.getElementById("btn-atualizar").addEventListener("click", carregarPedidos);
 
-carregarPedidos();
-
-// Não atualiza enquanto a janela de detalhes de um pedido está aberta
-atualizarPeriodicamente(atualizarPedidos, 10, { pausarSe: () => dialogo.open });
+iniciar();

@@ -6,14 +6,25 @@ async function enviarPedido(pedido) {
       throw new Error("A loja não está recebendo pedidos neste momento.");
     }
 
-    // A entrega só vale para os bairros cadastrados (Joanópolis)
-    const bairro = lerBairrosSimulados().find((b) => b.id === pedido.bairroId);
-    if (!bairro) {
-      throw new Error("Escolha um bairro da lista para a entrega.");
-    }
+    const tipo = pedido.tipo === "retirada" ? "retirada" : "entrega";
+    const retirada = lerRetiradaSimulada();
+    let bairro = null;
+    let bairroConfirmado = true;
 
-    // Confere se o bairro escolhido combina com o CEP (o back-end real faz a mesma conferência)
-    const bairroConfirmado = await conferirBairroPeloCep(pedido.endereco.cep, bairro);
+    if (tipo === "retirada") {
+      if (!retirada.aceita) {
+        throw new Error("A loja não está aceitando retiradas no momento.");
+      }
+    } else {
+      // A entrega só vale para os bairros cadastrados (Joanópolis)
+      bairro = lerBairrosSimulados().find((b) => b.id === pedido.bairroId);
+      if (!bairro) {
+        throw new Error("Escolha um bairro da lista para a entrega.");
+      }
+
+      // Confere se o bairro combina com o CEP (o back-end real faz a mesma conferência)
+      bairroConfirmado = await conferirBairroPeloCep(pedido.endereco.cep, bairro);
+    }
 
     const lista = lerProdutosSimulados();
 
@@ -29,7 +40,13 @@ async function enviarPedido(pedido) {
     // Monta o registro do pedido, com os preços vindos da lista de produtos
     const itens = pedido.itens.map((item) => {
       const produto = lista.find((p) => p.id === item.produtoId);
-      return { produtoId: item.produtoId, nome: produto.nome, preco: produto.preco, quantidade: item.quantidade };
+        return {
+        produtoId: item.produtoId,
+        nome: produto.nome,
+        categoria: produto.categoria,
+        preco: produto.preco,
+        quantidade: item.quantidade
+      };
     });
 
     const arredondar = (valor) => Math.round(valor * 100) / 100;
@@ -49,7 +66,7 @@ async function enviarPedido(pedido) {
       desconto = calcularDesconto(subtotal, cupomUsado.percentual);
     }
 
-    const taxaEntrega = bairro.taxa;
+    const taxaEntrega = tipo === "retirada" ? 0 : bairro.taxa;
     const total = arredondar(subtotal - desconto + taxaEntrega);
 
     const pedidos = lerPedidosSimulados();
@@ -60,7 +77,10 @@ async function enviarPedido(pedido) {
       status: "recebido",
       data: new Date().toISOString(),
       cliente: pedido.cliente,
-      endereco: { ...pedido.endereco, bairro: bairro.nome, bairroConfirmado },
+      tipo,
+      previsaoEntrega: `${funcionamento.entregaMin} a ${funcionamento.entregaMax} minutos`,
+      chegouEm: null,
+      endereco: tipo === "retirada" ? null : { ...pedido.endereco, bairro: bairro.nome, bairroConfirmado },
       pagamento: pedido.pagamento,
       observacoes: pedido.observacoes,
       itens,
@@ -86,8 +106,10 @@ async function enviarPedido(pedido) {
       salvarCuponsSimulados(cupons);
     }
 
-    return {
+      return {
       numero,
+      tipo,
+      retirada: tipo === "retirada" ? { endereco: retirada.endereco, observacao: retirada.observacao } : null,
       previsaoEntrega: `${funcionamento.entregaMin} a ${funcionamento.entregaMax} minutos`,
       taxaEntrega,
       desconto,
@@ -166,7 +188,7 @@ async function buscarResumoPainel() {
 const produtosIniciais = [
   { id: 1, categoria: "Torta cookie", nome: "Torta cookie Nutella", descricao: "Massa de cookie com recheio cremoso de Nutella.", preco: 20.0, status: "disponivel", imagem: "../assets/img/produtos/torta-cookie-nutella.jpeg" },
   { id: 2, categoria: "Torta cookie", nome: "Torta cookie Kinder Bueno", descricao: "Massa de cookie com recheio de Kinder Bueno.", preco: 20.0, status: "disponivel", imagem: "../assets/img/produtos/torta-cookie-kinder.jpeg" },
-  { id: 3, categoria: "Cascão trufado", nome: "Cascão trufado de brigadeiro", descricao: "Casquinha crocante com trufa de brigadeiro.", preco: 9.0, status: "disponivel", imagem: null },
+  { id: 3, categoria: "Cascão trufado", nome: "Cascão trufado de Kinder Bueno", descricao: "Cascão recheado com creme branco, Nutella e creme Galak com pedaços de biscoito Oreo, envolto em cobertura suave de chocolate branco com pedacinhos de oreo", preco: 23.0, status: "disponivel", imagem: "../assets/img/produtos/cascao-kinder.jpeg" },
   { id: 4, categoria: "Tortas geladas", nome: "Torta gelada de limão", descricao: "Base crocante com mousse de limão.", preco: 40.0, status: "disponivel", imagem: null },
   { id: 5, categoria: "Brownies", nome: "Brownie tradicional", descricao: "Brownie macio de chocolate.", preco: 8.0, status: "disponivel", imagem: null },
   { id: 6, categoria: "Fondue", nome: "Fondue de chocolate", descricao: "Chocolate quente para mergulhar frutas.", preco: 35.0, status: "disponivel", imagem: null },
@@ -179,7 +201,7 @@ const CHAVE_PRODUTOS = "produtosSimulados";
 function lerProdutosSimulados() {
   try {
     const salvos = JSON.parse(localStorage.getItem(CHAVE_PRODUTOS));
-    if (Array.isArray(salvos)) return salvos;
+    if (Array.isArray(salvos)) return salvos.map(normalizarProduto);
   } catch {
     // se der erro, usa a lista inicial
   }
@@ -206,7 +228,9 @@ async function listarProdutos() {
   if (!resposta.ok) {
     throw new Error("Não foi possível carregar os produtos.");
   }
-  return resposta.json();
+
+  const produtos = await resposta.json();
+  return produtos.map(normalizarProduto);
 }
 
 async function atualizarQuantidade(id, quantidade) {
@@ -280,7 +304,8 @@ async function buscarProduto(id) {
   if (!resposta.ok) {
     throw new Error("Produto não encontrado.");
   }
-  return resposta.json();
+
+  return normalizarProduto(await resposta.json());
 }
 
 // dados: { nome, categoria, descricao, preco, quantidade }
@@ -339,9 +364,10 @@ async function salvarProduto(dados, foto, id = null) {
 }
 
 async function listarPedidos() {
-  // Na simulação, devolve os pedidos guardados no navegador, do mais recente para o mais antigo
+  // Na simulação, devolve os pedidos guardados no navegador, do mais recente para o mais antigo.
+  // Pedidos de dias anteriores que não foram entregues nem cancelados aparecem como "finalizado".
   if (!CONFIG.usarBackend) {
-    return lerPedidosSimulados().slice().reverse();
+    return comOrdemDoCliente(lerPedidosSimulados()).reverse().map(comStatusDerivado);
   }
 
   const resposta = await fetch(`${CONFIG.apiUrl}/pedidos`, {
@@ -357,14 +383,20 @@ async function listarPedidos() {
 
 // Usado pela proprietária: avança o pedido para a próxima etapa ou cancela
 // Usado pela proprietária: avança o pedido para a próxima etapa ou cancela
+// Usado pela proprietária: avança o pedido para a próxima etapa ou cancela
 async function atualizarStatusPedido(numero, status) {
   if (!CONFIG.usarBackend) {
     const pedidos = lerPedidosSimulados();
     const pedido = pedidos.find((p) => p.numero === numero);
     if (!pedido) throw new Error("Pedido não encontrado.");
 
-    const atual = STATUS_PEDIDO[pedido.status];
-    const permitido = atual && atual.proximo && (status === atual.proximo || status === "cancelado");
+    // Com o acompanhamento desligado, só o cancelamento é permitido
+    if (status !== "cancelado" && !lerAcompanhamentoSimulado().ligado) {
+      throw new Error("O andamento dos pedidos está desligado hoje. Ligue a chave na tela de Pedidos para atualizar o status.");
+    }
+
+    const proximo = proximoStatus(comStatusDerivado(pedido));
+    const permitido = proximo && (status === proximo || status === "cancelado");
     if (!permitido) throw new Error("Esse pedido não pode mais mudar para esse status.");
 
     if (status === "cancelado") {
@@ -372,7 +404,7 @@ async function atualizarStatusPedido(numero, status) {
       const produtos = lerProdutosSimulados();
       pedido.itens.forEach((item) => {
         const produto = produtos.find((p) => p.id === item.produtoId || p.nome === item.nome);
-          if (produto) {
+        if (produto) {
           if (produto.quantidade <= 0 && item.quantidade > 0) produto.interessados = 0;
           produto.quantidade += item.quantidade;
         }
@@ -402,45 +434,88 @@ async function atualizarStatusPedido(numero, status) {
   });
 
   if (!resposta.ok) {
-    throw new Error("Não foi possível atualizar o status do pedido.");
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível atualizar o status do pedido."));
   }
   return resposta.json();
 }
 
 // Usado pelo cliente: só devolve os dados se o número e o telefone baterem
-async function consultarPedido(numero, telefone) {
-  const soDigitos = (texto) => String(texto).replace(/\D/g, "");
+// Usado pelo cliente: só devolve os dados se o número e o telefone baterem
+// Consulta do cliente pelo telefone (o back-end aplica as mesmas regras de janela)
+const DIAS_CONSULTA_PADRAO = 7;
+const DIAS_CONSULTA_MAXIMO = 30;
+
+// parametros: { telefone, nome, numero (opcional), data (opcional, AAAA-MM-DD) }
+async function consultarPedidos({ telefone, nome, numero = null, data = null }) {
+  const digitos = somenteDigitos(telefone);
+
+  if (digitos.length < 10) {
+    throw new Error("Informe o telefone com DDD.");
+  }
+
+  const temNomeValido = normalizarTexto(String(nome || ""))
+    .split(/\s+/)
+    .some((palavra) => palavra.length >= 3);
+
+  if (!temNomeValido) {
+    throw new Error("Informe o nome usado no pedido (basta o primeiro nome).");
+  }
 
   if (!CONFIG.usarBackend) {
-    const pedido = lerPedidosSimulados().find(
-      (p) => p.numero === numero && soDigitos(p.cliente.telefone) === soDigitos(telefone)
-    );
-    if (!pedido) throw new Error("Não encontramos um pedido com esse número e telefone.");
+    const diaAtras = (dias) => dataISOLocal(Date.now() - dias * 86400000);
 
-    // O cliente só vê o que precisa: nada de endereço ou dados de outras pessoas
+    let pedidos = lerPedidosSimulados().filter((p) =>
+      somenteDigitos(p.cliente.telefone) === digitos && nomeCombina(nome, p.cliente.nome)
+    );
+
+    if (data) {
+      if (data < diaAtras(DIAS_CONSULTA_MAXIMO)) {
+        throw new Error(`Só é possível consultar pedidos dos últimos ${DIAS_CONSULTA_MAXIMO} dias.`);
+      }
+      pedidos = pedidos.filter((p) => dataISOLocal(p.data) === data);
+    } else {
+      const desde = diaAtras(numero ? DIAS_CONSULTA_MAXIMO : DIAS_CONSULTA_PADRAO);
+      pedidos = pedidos.filter((p) => dataISOLocal(p.data) >= desde);
+    }
+
+    if (numero) pedidos = pedidos.filter((p) => p.numero === numero);
+
+    // O cliente só vê o que precisa: nada de nome, telefone ou endereço
     return {
-      numero: pedido.numero,
-      data: pedido.data,
-      status: pedido.status,
-      total: pedido.total,
-      taxaEntrega: pedido.taxaEntrega,
-      desconto: pedido.desconto,
-      itens: pedido.itens
+      acompanhamentoAtivo: lerAcompanhamentoSimulado().ligado,
+      retirada: pedidos.some((p) => p.tipo === "retirada") ? lerRetiradaSimulada() : null,
+      pedidos: pedidos
+        .slice()
+        .reverse()
+        .map(comStatusDerivado)
+        .map((pedido) => ({
+          numero: pedido.numero,
+          data: pedido.data,
+          status: pedido.status,
+          total: pedido.total,
+          tipo: pedido.tipo || "entrega",
+          previsaoEntrega: pedido.previsaoEntrega || null,
+          chegouEm: pedido.chegouEm || null,
+          taxaEntrega: pedido.taxaEntrega,
+          desconto: pedido.desconto,
+          itens: pedido.itens
+        }))
     };
   }
 
-  // POST (e não GET), para o telefone não ficar no endereço da página
+  // POST (e não GET), para os dados não ficarem no endereço da página
+  const corpo = { telefone, nome };
+  if (numero) corpo.numero = numero;
+  if (data) corpo.data = data;
+
   const resposta = await fetch(`${CONFIG.apiUrl}/pedidos/consulta`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ numero, telefone })
+    body: JSON.stringify(corpo)
   });
 
-  if (resposta.status === 404) {
-    throw new Error("Não encontramos um pedido com esse número e telefone.");
-  }
   if (!resposta.ok) {
-    throw new Error("Não foi possível consultar o pedido.");
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível consultar os pedidos."));
   }
   return resposta.json();
 }
@@ -1038,6 +1113,218 @@ async function registrarInteresse(produtoId) {
   const resposta = await fetch(`${CONFIG.apiUrl}/produtos/${produtoId}/interesse`, { method: "POST" });
   if (!resposta.ok) {
     throw new Error(await mensagemDeErro(resposta, "Não foi possível registrar o seu interesse."));
+  }
+  return resposta.json();
+}
+
+/* ---------- Status "finalizado" (calculado) e acompanhamento do dia ---------- */
+// O back-end devolve "finalizado" para pedidos de dias anteriores que não foram entregues nem cancelados
+function comStatusDerivado(pedido) {
+  const eDeOutroDia = dataISOLocal(pedido.data) < hojeISO();
+
+  if (eDeOutroDia && !["entregue", "cancelado"].includes(pedido.status)) {
+    return { ...pedido, status: "finalizado" };
+  }
+  return pedido;
+}
+
+const CHAVE_ACOMPANHAMENTO = "acompanhamentoSimulado";
+
+// Sem registro para hoje, o acompanhamento fica ligado (cada dia começa ligado)
+function lerAcompanhamentoSimulado() {
+  try {
+    const registro = JSON.parse(localStorage.getItem(CHAVE_ACOMPANHAMENTO));
+    if (registro && registro.data === hojeISO()) return registro;
+  } catch {
+    // usa o padrão
+  }
+  return { data: hojeISO(), ligado: true };
+}
+
+async function buscarAcompanhamento() {
+  if (!CONFIG.usarBackend) {
+    return lerAcompanhamentoSimulado();
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/acompanhamento`, { headers: cabecalhosProprietaria() });
+  if (!resposta.ok) {
+    throw new Error("Não foi possível carregar a configuração do acompanhamento.");
+  }
+  return resposta.json();
+}
+
+async function salvarAcompanhamento(ligado) {
+  if (!CONFIG.usarBackend) {
+    const registro = { data: hojeISO(), ligado };
+    localStorage.setItem(CHAVE_ACOMPANHAMENTO, JSON.stringify(registro));
+    return registro;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/acompanhamento`, {
+    method: "PUT",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify({ ligado })
+  });
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível salvar o acompanhamento."));
+  }
+  return resposta.json();
+}
+
+// Garante que todo produto tem uma quantidade válida: sem quantidade, vale 0 (esgotado)
+function normalizarProduto(produto) {
+  return { ...produto, quantidade: lerQuantidade(produto.quantidade) };
+}
+
+/* ---------- Clientes (calculados a partir dos pedidos) ---------- */
+function somenteDigitos(texto) {
+  return String(texto).replace(/\D/g, "");
+}
+
+// Para cada pedido, conta quantos pedidos não cancelados o mesmo telefone já tinha feito (contando ele).
+// A lista precisa estar na ordem em que os pedidos foram feitos (do mais antigo ao mais novo).
+function comOrdemDoCliente(pedidos) {
+  const contagem = new Map();
+
+  return pedidos.map((pedido) => {
+    const chave = somenteDigitos(pedido.cliente.telefone);
+    const total = (contagem.get(chave) || 0) + (pedido.status === "cancelado" ? 0 : 1);
+    contagem.set(chave, total);
+
+    return { ...pedido, cliente: { ...pedido.cliente, pedidosDoCliente: total } };
+  });
+}
+
+function montarCliente(telefoneDigitos, pedidosDoCliente) {
+  const ordenados = [...pedidosDoCliente].sort((a, b) => a.numero - b.numero);
+  const validos = ordenados.filter((pedido) => pedido.status !== "cancelado");
+  const maisRecente = ordenados[ordenados.length - 1];
+  const arredondar = (valor) => Math.round(valor * 100) / 100;
+
+  const totalGasto = validos.reduce((soma, pedido) => soma + pedido.total, 0);
+
+  const quantidades = new Map();
+  validos.forEach((pedido) => {
+    pedido.itens.forEach((item) => {
+      quantidades.set(item.nome, (quantidades.get(item.nome) || 0) + item.quantidade);
+    });
+  });
+
+  const produtosMaisPedidos = [...quantidades.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([nome, quantidade]) => ({ nome, quantidade }));
+
+  return {
+    id: telefoneDigitos,
+    nome: maisRecente.cliente.nome,
+    telefone: maisRecente.cliente.telefone,
+    pedidos: validos.length,
+    cancelados: ordenados.length - validos.length,
+    totalGasto: arredondar(totalGasto),
+    ticketMedio: validos.length ? arredondar(totalGasto / validos.length) : 0,
+    primeiroPedido: ordenados[0].data,
+    ultimoPedido: maisRecente.data,
+    produtoFavorito: produtosMaisPedidos.length ? produtosMaisPedidos[0].nome : null,
+    produtosMaisPedidos
+  };
+}
+
+async function listarClientes() {
+  if (!CONFIG.usarBackend) {
+    const grupos = new Map();
+
+    lerPedidosSimulados().forEach((pedido) => {
+      const chave = somenteDigitos(pedido.cliente.telefone);
+      if (!grupos.has(chave)) grupos.set(chave, []);
+      grupos.get(chave).push(pedido);
+    });
+
+    return [...grupos.entries()].map(([chave, pedidos]) => montarCliente(chave, pedidos));
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/clientes`, { headers: cabecalhosProprietaria() });
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível carregar os clientes."));
+  }
+  return resposta.json();
+}
+
+async function buscarCliente(id) {
+  if (!CONFIG.usarBackend) {
+    const pedidos = lerPedidosSimulados().filter((pedido) => somenteDigitos(pedido.cliente.telefone) === id);
+    if (pedidos.length === 0) throw new Error("Cliente não encontrado.");
+
+    const historico = pedidos
+      .slice()
+      .sort((a, b) => b.numero - a.numero)
+      .map(comStatusDerivado)
+      .map((pedido) => ({ numero: pedido.numero, data: pedido.data, status: pedido.status, total: pedido.total }));
+
+    return { ...montarCliente(id, pedidos), historico };
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/clientes/${id}`, { headers: cabecalhosProprietaria() });
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Cliente não encontrado."));
+  }
+  return resposta.json();
+}
+
+/* ---------- Retirada no local ---------- */
+const CHAVE_RETIRADA = "retiradaSimulada";
+
+function lerRetiradaSimulada() {
+  try {
+    const registro = JSON.parse(localStorage.getItem(CHAVE_RETIRADA));
+    if (registro) return registro;
+  } catch {
+    // usa o padrão
+  }
+  return { aceita: false, endereco: "", observacao: "" };
+}
+
+// Pública: o cliente precisa saber se existe retirada e onde fica
+async function buscarRetirada() {
+  if (!CONFIG.usarBackend) {
+    return lerRetiradaSimulada();
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/retirada`);
+  if (!resposta.ok) {
+    throw new Error("Não foi possível carregar os dados da retirada.");
+  }
+  return resposta.json();
+}
+
+// dados: { aceita, endereco, observacao }
+async function salvarRetirada(dados) {
+  const registro = {
+    aceita: Boolean(dados.aceita),
+    endereco: String(dados.endereco || "").trim(),
+    observacao: String(dados.observacao || "").trim()
+  };
+
+  if (registro.aceita && !registro.endereco) {
+    throw new Error("Informe o endereço de retirada para aceitar retiradas.");
+  }
+  if (registro.endereco.length > 200 || registro.observacao.length > 120) {
+    throw new Error("O endereço aceita até 200 caracteres e as informações, até 120.");
+  }
+
+  if (!CONFIG.usarBackend) {
+    localStorage.setItem(CHAVE_RETIRADA, JSON.stringify(registro));
+    return registro;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/retirada`, {
+    method: "PUT",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify(registro)
+  });
+
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível salvar a retirada."));
   }
   return resposta.json();
 }

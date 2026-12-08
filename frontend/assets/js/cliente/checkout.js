@@ -8,11 +8,17 @@ const campoRua = document.getElementById("rua");
 const dicaCep = document.getElementById("dica-cep");
 const dicaBairro = document.getElementById("dica-bairro");
 const avisoBairros = document.getElementById("aviso-bairros");
+const blocoTipo = document.getElementById("bloco-tipo");
+const blocoRetirada = document.getElementById("bloco-retirada");
+const grupoEntrega = document.getElementById("bloco-entrega");
 const carrinho = lerCarrinho();
 
 const DICA_CEP_PADRAO = "Digite o CEP para completar a rua automaticamente.";
 let bairros = [];
 let cupom = lerCupomAplicado(); // { codigo, percentual } ou null
+let retirada = { aceita: false, endereco: "", observacao: "" };
+let funcionamento = null;
+let problemaEntrega = ""; // motivo pelo qual a entrega não está disponível (vazio = disponível)
 
 // Situação do CEP digitado:
 // pendente   = ainda não conferido (incompleto ou consultando)
@@ -21,6 +27,10 @@ let cupom = lerCupomAplicado(); // { codigo, percentual } ou null
 // bloqueado  = CEP inexistente, de outra cidade ou de bairro que não atendemos
 let situacaoCep = "pendente";
 let consultaCep = 0; // identifica a consulta mais recente, para ignorar respostas antigas
+
+function tipoEscolhido() {
+  return formulario.tipo && formulario.tipo.value === "retirada" ? "retirada" : "entrega";
+}
 
 function bairroEscolhido() {
   return bairros.find((bairro) => String(bairro.id) === campoBairro.value) || null;
@@ -31,10 +41,11 @@ function textoDaTaxa(taxa) {
 }
 
 function atualizarTotais() {
+  const retirando = tipoEscolhido() === "retirada";
   const subtotal = calcularTotal(carrinho);
   const bairro = bairroEscolhido();
   const desconto = cupom ? calcularDesconto(subtotal, cupom.percentual) : 0;
-  const taxa = bairro ? bairro.taxa : 0;
+  const taxa = retirando ? 0 : (bairro ? bairro.taxa : 0);
 
   document.getElementById("resumo-subtotal").textContent = formatarPreco(subtotal);
 
@@ -48,7 +59,11 @@ function atualizarTotais() {
     }
   }
 
-  document.getElementById("resumo-taxa").textContent = bairro ? textoDaTaxa(bairro.taxa) : "Escolha o bairro";
+  let textoTaxa = "Escolha o bairro";
+  if (retirando) textoTaxa = "Sem taxa (retirada)";
+  else if (bairro) textoTaxa = textoDaTaxa(bairro.taxa);
+
+  document.getElementById("resumo-taxa").textContent = textoTaxa;
   document.getElementById("resumo-total").textContent = formatarPreco(subtotal - desconto + taxa);
 }
 
@@ -69,10 +84,42 @@ function mostrarResumo() {
   atualizarTotais();
 }
 
-function bloquearPedido(mensagem) {
-  avisoBairros.textContent = mensagem;
-  avisoBairros.hidden = false;
-  botaoConfirmar.disabled = true;
+// Bloqueia o botão só quando o cliente quer entrega e ela não está disponível
+function atualizarDisponibilidade() {
+  const bloqueado = tipoEscolhido() === "entrega" && Boolean(problemaEntrega);
+
+  avisoBairros.textContent = bloqueado
+    ? problemaEntrega + (retirada.aceita ? " Você pode escolher “Retirar no local”." : "")
+    : "";
+  avisoBairros.hidden = !bloqueado;
+  botaoConfirmar.disabled = bloqueado;
+}
+
+// Mostra ou esconde o endereço de entrega e as informações da retirada
+function aplicarTipo() {
+  const retirando = tipoEscolhido() === "retirada";
+
+  grupoEntrega.disabled = retirando;
+  grupoEntrega.hidden = retirando;
+  blocoRetirada.hidden = !retirando;
+
+  if (retirando) {
+    document.getElementById("retirada-endereco").textContent = retirada.endereco;
+
+    const obs = document.getElementById("retirada-obs");
+    obs.textContent = retirada.observacao || "";
+    obs.hidden = !retirada.observacao;
+
+    const prazo = document.getElementById("retirada-prazo");
+    const temPrazo = funcionamento && funcionamento.entregaMin && funcionamento.entregaMax;
+    prazo.textContent = temPrazo
+      ? `Pronto em cerca de ${funcionamento.entregaMin} a ${funcionamento.entregaMax} minutos.`
+      : "";
+    prazo.hidden = !temPrazo;
+  }
+
+  atualizarDisponibilidade();
+  atualizarTotais();
 }
 
 async function carregarBairros() {
@@ -87,7 +134,7 @@ async function carregarBairros() {
   });
 
   if (bairros.length === 0) {
-    bloquearPedido("No momento não há bairros cadastrados para entrega. Fale com a loja pelo WhatsApp.");
+    problemaEntrega = "No momento não há bairros cadastrados para entrega. Fale com a loja pelo WhatsApp.";
   }
 }
 
@@ -192,20 +239,26 @@ async function preencherPeloCep() {
 async function enviar(evento) {
   evento.preventDefault();
 
-  if (situacaoCep === "bloqueado") {
-    alert(dicaCep.textContent);
-    return;
-  }
+  const tipo = tipoEscolhido();
+  let bairro = null;
 
-  if (situacaoCep === "pendente") {
-    alert("Informe o CEP completo e aguarde a conferência do endereço.");
-    return;
-  }
+  // CEP e bairro só valem para entrega
+  if (tipo === "entrega") {
+    if (situacaoCep === "bloqueado") {
+      alert(dicaCep.textContent);
+      return;
+    }
 
-  const bairro = bairroEscolhido();
-  if (!bairro) {
-    alert("Escolha o seu bairro.");
-    return;
+    if (situacaoCep === "pendente") {
+      alert("Informe o CEP completo e aguarde a conferência do endereço.");
+      return;
+    }
+
+    bairro = bairroEscolhido();
+    if (!bairro) {
+      alert("Escolha o seu bairro.");
+      return;
+    }
   }
 
   botaoConfirmar.disabled = true;
@@ -217,18 +270,11 @@ async function enviar(evento) {
   // O front envia só o id e a quantidade dos itens, o id do bairro e o nome do cupom;
   // os preços, a taxa e o desconto são calculados pelo back-end, que também confere o bairro pelo CEP
   const pedido = {
+    tipo,
     cliente: {
       nome: dados.get("nome").trim(),
       telefone: dados.get("telefone")
     },
-    endereco: {
-      cep: dados.get("cep").replace(/\D/g, ""),
-      rua: dados.get("rua").trim(),
-      numero: dados.get("numero").trim(),
-      complemento: dados.get("complemento").trim(),
-      referencia: dados.get("referencia").trim()
-    },
-    bairroId: bairro.id,
     cupom: cupom ? cupom.codigo : null,
     pagamento: {
       forma,
@@ -238,19 +284,33 @@ async function enviar(evento) {
     itens: carrinho.map((item) => ({ produtoId: item.id, quantidade: item.quantidade }))
   };
 
+  if (tipo === "entrega") {
+    pedido.endereco = {
+      cep: dados.get("cep").replace(/\D/g, ""),
+      rua: dados.get("rua").trim(),
+      numero: dados.get("numero").trim(),
+      complemento: dados.get("complemento").trim(),
+      referencia: dados.get("referencia").trim()
+    };
+    pedido.bairroId = bairro.id;
+  }
+
   try {
     const resposta = await enviarPedido(pedido);
 
     const subtotal = calcularTotal(carrinho);
     const descontoEstimado = cupom ? calcularDesconto(subtotal, cupom.percentual) : 0;
+    const taxaEstimada = tipo === "entrega" ? bairro.taxa : 0;
 
     sessionStorage.setItem("ultimoPedido", JSON.stringify({
       numero: resposta.numero,
       nome: pedido.cliente.nome,
-      total: resposta.total ?? subtotal - descontoEstimado + bairro.taxa,
+      total: resposta.total ?? subtotal - descontoEstimado + taxaEstimada,
       pagamento: forma,
       telefone: pedido.cliente.telefone,
-      previsao: resposta.previsaoEntrega
+      previsao: resposta.previsaoEntrega,
+      tipo,
+      retirada: resposta.retirada || null
     }));
 
     salvarCarrinho([]);
@@ -273,7 +333,8 @@ async function iniciar() {
   }
 
   try {
-    const situacao = situacaoDaLoja(await buscarFuncionamento());
+    funcionamento = await buscarFuncionamento();
+    const situacao = situacaoDaLoja(funcionamento);
     if (!situacao.aberta) {
       alert(situacao.mensagem);
       window.location.replace("carrinho.html");
@@ -286,10 +347,19 @@ async function iniciar() {
   await revalidarCupom();
   mostrarResumo();
 
+  // A opção de retirada só aparece se a loja aceita e informou o endereço
+  try {
+    retirada = await buscarRetirada();
+  } catch (erro) {
+    retirada = { aceita: false, endereco: "", observacao: "" };
+  }
+  if (!retirada.aceita || !retirada.endereco) retirada.aceita = false;
+  blocoTipo.hidden = !retirada.aceita;
+
   try {
     await carregarBairros();
   } catch (erro) {
-    bloquearPedido("Não foi possível carregar os bairros de entrega. Tente novamente em instantes.");
+    problemaEntrega = "Não foi possível carregar os bairros de entrega. Tente novamente em instantes.";
   }
 
   campoTelefone.addEventListener("input", () => {
@@ -304,9 +374,12 @@ async function iniciar() {
   formulario.addEventListener("change", (evento) => {
     campoTroco.hidden = formulario.pagamento.value !== "dinheiro";
     if (evento.target === campoBairro) atualizarTotais();
+    if (evento.target.name === "tipo") aplicarTipo();
   });
 
   formulario.addEventListener("submit", enviar);
+
+  aplicarTipo();
 
   // Se o navegador já preencheu o CEP sozinho, confere logo
   if (campoCep.value) {

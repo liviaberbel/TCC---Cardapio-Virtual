@@ -162,7 +162,7 @@ formulario.addEventListener("submit", async (evento) => {
     categoriaId: Number.parseInt(campos.categoria.value, 10),
     descricao: campos.descricao.value.trim(),
     preco: Number.parseFloat(campos.preco.value),
-    quantidade: Number.parseInt(campos.quantidade.value, 10),
+    quantidade: lerQuantidade(campos.quantidade.value),
     medida,
     unidadeMedida: medida !== null ? campos.unidadeMedida.value : null,
     pessoasMin,
