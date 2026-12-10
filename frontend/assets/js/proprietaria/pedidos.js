@@ -122,7 +122,11 @@ async function mudarStatus(pedido, novoStatus) {
 
 function criarBlocoStatus(pedido) {
   const bloco = criarBloco("Status do pedido");
-    bloco.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
+      bloco.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
+
+  if (pedido.chegouEm && ["recebido", "preparo", "pronto"].includes(pedido.status)) {
+    bloco.appendChild(criarParagrafo(`O cliente chegou às ${horaDaChegada(pedido.chegouEm)} e está esperando para retirar.`));
+  }
 
   const proximo = proximoStatus(pedido);
   if (!proximo) return bloco; // pedido finalizado: sem ações
@@ -305,11 +309,19 @@ function criarLinha(pedido) {
   const celulaStatus = document.createElement("td");
   celulaStatus.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
 
-  if (pedido.tipo === "retirada") {
+    if (pedido.tipo === "retirada") {
     const tag = document.createElement("span");
     tag.className = "tag-tipo";
     tag.textContent = "Retirada";
     celulaStatus.append(document.createElement("br"), tag);
+
+    if (pedido.chegouEm && ["recebido", "preparo", "pronto"].includes(pedido.status)) {
+      const chegou = document.createElement("span");
+      chegou.className = "tag-chegou";
+      chegou.innerHTML = `<i class="bi bi-geo-alt-fill"></i> `;
+      chegou.append(`Cliente chegou às ${horaDaChegada(pedido.chegouEm)}`);
+      celulaStatus.append(document.createElement("br"), chegou);
+    }
   }
   linha.appendChild(celulaStatus);
 
@@ -577,6 +589,8 @@ let contextoAudio = null;
 let somLiberado = false;
 let temporizadorSom = null;
 const pedidosSemVer = new Set(); // pedidos novos que ainda não foram abertos
+const chegadasSemVer = new Set(); // retiradas em que o cliente avisou que chegou e que ainda não foram abertas
+let chegadasConhecidas = null; // avisos de chegada já vistos (preenchido ao abrir a tela, para não tocar por avisos antigos)
 
 function somLigado() {
   return localStorage.getItem(CHAVE_SOM) !== "desligado";
@@ -652,18 +666,39 @@ function tocarSomNovoPedido() {
   tocarNota(988, 0.56, 0.45);
 }
 
+// Sinal de cliente chegou: "ding-dong" repetido (diferente do sinal de pedido novo)
+function tocarSomChegada() {
+  const ctx = obterContextoAudio();
+  if (!ctx || ctx.state !== "running") return;
+
+  tocarNota(880, 0, 0.3);
+  tocarNota(660, 0.35, 0.45);
+  tocarNota(880, 1.0, 0.3);
+  tocarNota(660, 1.35, 0.45);
+}
+
 function atualizarAlertaNovos() {
   if (!alertaNovos) return;
 
-  const total = pedidosSemVer.size;
-  alertaNovos.hidden = total === 0;
+  const novos = pedidosSemVer.size;
+  const chegadas = chegadasSemVer.size;
+  alertaNovos.hidden = novos + chegadas === 0;
 
-  if (total > 0) {
-    textoAlertaNovos.textContent = total === 1
-      ? "1 pedido novo esperando por você."
-      : `${total} pedidos novos esperando por você.`;
+  if (novos + chegadas === 0) return;
+
+  const partes = [];
+  if (chegadas > 0) {
+    partes.push(chegadas === 1 ? "1 cliente esperando para retirar" : `${chegadas} clientes esperando para retirar`);
   }
+  if (novos > 0) {
+    partes.push(novos === 1 ? "1 pedido novo" : `${novos} pedidos novos`);
+  }
+
+  textoAlertaNovos.textContent = chegadas === 0
+    ? (novos === 1 ? "1 pedido novo esperando por você." : `${novos} pedidos novos esperando por você.`)
+    : `${partes.join(" e ")}.`;
 }
+
 
 function pararAlertaSonoro() {
   clearInterval(temporizadorSom);
@@ -672,35 +707,51 @@ function pararAlertaSonoro() {
 
 // Quando ela abre o pedido (ou ele muda de status), o alerta dele para
 function marcarComoVisto(numero) {
-  if (pedidosSemVer.delete(numero)) atualizarAlertaNovos();
-  if (pedidosSemVer.size === 0) pararAlertaSonoro();
+  const eraNovo = pedidosSemVer.delete(numero);
+  const eraChegada = chegadasSemVer.delete(numero);
+
+  if (eraNovo || eraChegada) atualizarAlertaNovos();
+  if (pedidosSemVer.size === 0 && chegadasSemVer.size === 0) pararAlertaSonoro();
+}
+
+// Se há cliente esperando, toca o sinal de chegada; senão, o de pedido novo
+function tocarAlertaAtual() {
+  if (chegadasSemVer.size > 0) tocarSomChegada();
+  else tocarSomNovoPedido();
 }
 
 function iniciarAlertaSonoro() {
   if (!somLigado()) return;
 
-  tocarSomNovoPedido();
+  tocarAlertaAtual();
   if (temporizadorSom) return;
 
-  // Repete a cada 30 segundos até ela abrir os pedidos novos
+  // Repete a cada 30 segundos até ela abrir os pedidos
   temporizadorSom = setInterval(() => {
     pedidosSemVer.forEach((numero) => {
       const pedido = todosPedidos.find((p) => p.numero === numero);
       if (!pedido || pedido.status !== "recebido") pedidosSemVer.delete(numero);
     });
+
+    chegadasSemVer.forEach((numero) => {
+      const pedido = todosPedidos.find((p) => p.numero === numero);
+      if (!pedido || !["recebido", "preparo", "pronto"].includes(pedido.status)) chegadasSemVer.delete(numero);
+    });
+
     atualizarAlertaNovos();
 
-    if (pedidosSemVer.size === 0) {
+    if (pedidosSemVer.size === 0 && chegadasSemVer.size === 0) {
       pararAlertaSonoro();
       return;
     }
 
-    tocarSomNovoPedido();
+    tocarAlertaAtual();
   }, 30000);
 }
 
 document.getElementById("btn-silenciar")?.addEventListener("click", () => {
   pedidosSemVer.clear();
+  chegadasSemVer.clear();
   atualizarAlertaNovos();
   pararAlertaSonoro();
 });
@@ -719,7 +770,8 @@ chaveSom?.addEventListener("change", async () => {
 
 document.getElementById("btn-testar-som")?.addEventListener("click", async () => {
   await liberarSom();
-  tocarSomNovoPedido();
+  tocarSomNovoPedido(); // pedido novo
+  setTimeout(tocarSomChegada, 2200); // cliente chegou
 });
 
 /* ---------- Atualização automática e aviso de novo pedido ---------- */
@@ -741,6 +793,33 @@ function avisarNovoPedido(novosPedidos) {
   atualizarAlertaNovos();
   iniciarAlertaSonoro();
 }
+function horaDaChegada(iso) {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+// Avisa quando um cliente de retirada toca em "Estou no local"
+function verificarChegadas(pedidos) {
+  if (!chegadasConhecidas) return;
+
+  const chegaram = pedidos.filter((pedido) =>
+    pedido.tipo === "retirada" &&
+    pedido.chegouEm &&
+    ["recebido", "preparo", "pronto"].includes(pedido.status) &&
+    !chegadasConhecidas.has(pedido.numero)
+  );
+
+  chegaram.forEach((pedido) => {
+    chegadasConhecidas.add(pedido.numero);
+    chegadasSemVer.add(pedido.numero);
+    mostrarToast(`O cliente do pedido #${pedido.numero} chegou para retirar!`, "info", 10000);
+  });
+
+  if (chegaram.length > 0) {
+    if (document.hidden) document.title = `(!) Cliente chegou · ${tituloOriginal}`;
+    atualizarAlertaNovos();
+    iniciarAlertaSonoro();
+  }
+}
 
 async function atualizarPedidos() {
   try {
@@ -756,6 +835,8 @@ async function atualizarPedidos() {
   maiorNumeroConhecido = Math.max(maiorNumeroConhecido, ...pedidos.map((pedido) => pedido.numero));
 
   if (novosPedidos.length > 0) avisarNovoPedido(novosPedidos);
+
+  verificarChegadas(pedidos);
 
   // A tabela só é redesenhada com a janela de detalhes fechada
   if (!dialogo.open && dadosMudaram("pedidos", pedidos)) {
@@ -915,6 +996,9 @@ async function iniciar() {
   mostrarEstadoImpressao();
 
   await carregarPedidos();
+
+  // Avisos de chegada que já existiam não tocam de novo
+  chegadasConhecidas = new Set(todosPedidos.filter((pedido) => pedido.chegouEm).map((pedido) => pedido.numero));
 
   setInterval(ciclo, 10000);
   setInterval(verificarImpressao, 10000);

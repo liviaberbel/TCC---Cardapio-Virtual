@@ -759,3 +759,35 @@ body {
 .bloco-retirada p {
   margin: 4px 0;
 }
+
+/* ---------- Categorias em destaque ---------- */
+.chip-categoria--destaque {
+  background: #f786a3;
+  border-color: #f786a3;
+  color: #ffffff;
+}
+
+.categoria--destaque {
+  padding: 16px;
+  border: 2px solid #f786a3;
+  border-radius: 20px;
+  background: color-mix(in srgb, #f1b0be 22%, #ffffff);
+}
+
+.categoria--destaque .categoria__titulo {
+  font-size: 1.7rem;
+}
+
+.categoria__selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #f786a3;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  vertical-align: middle;
+}

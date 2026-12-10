@@ -109,7 +109,9 @@ function mostrarDetalhe(pedido) {
 
     const obs = document.getElementById("res-retirada-obs");
     obs.textContent = retiradaDaLoja.observacao || "";
-    obs.hidden = !retiradaDaLoja.observacao;
+        obs.hidden = !retiradaDaLoja.observacao;
+
+    mostrarEstadoChegada(pedido);
   }
 
   // Mensagem que aparece no lugar da linha do tempo (ou junto dela), quando for o caso
@@ -302,6 +304,54 @@ botaoTrocar.addEventListener("click", () => {
   caixaErro.hidden = true;
   botaoTrocar.hidden = true;
   campoTelefone.focus();
+});
+
+/* ---------- Estou no local (retirada) ---------- */
+const botaoChegada = document.getElementById("btn-estou-no-local");
+const textoChegada = document.getElementById("res-chegada");
+
+function horaDaChegada(iso) {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+// Mostra o botão ou, se o cliente já avisou, a confirmação
+function mostrarEstadoChegada(pedido) {
+  const jaAvisou = Boolean(pedido.chegouEm);
+
+  botaoChegada.hidden = jaAvisou;
+  botaoChegada.disabled = false;
+  textoChegada.hidden = !jaAvisou;
+
+  if (jaAvisou) {
+    textoChegada.textContent =
+      `Você avisou a loja às ${horaDaChegada(pedido.chegouEm)}. Aguarde um instante que já vamos atender você.`;
+  }
+}
+
+botaoChegada.addEventListener("click", async () => {
+  const pedido = pedidosAtuais.find((p) => p.numero === numeroAberto);
+  if (!pedido || !ultimaConsulta) return;
+
+  if (!confirm("Avisar a loja que você já chegou para retirar o pedido?")) return;
+
+  botaoChegada.disabled = true;
+
+  try {
+    const resposta = await avisarChegada({
+      numero: pedido.numero,
+      telefone: ultimaConsulta.telefone,
+      nome: ultimaConsulta.nome
+    });
+
+    pedido.chegouEm = resposta.chegouEm;
+    mostrarEstadoChegada(pedido);
+    mostrarToast("Avisamos a loja que você chegou!", "sucesso");
+  } catch (erro) {
+    botaoChegada.disabled = false;
+    mostrarToast(erro instanceof TypeError
+      ? "Não foi possível conectar ao servidor. Tente novamente."
+      : erro.message, "erro");
+  }
 });
 
 /* ---------- Início ---------- */

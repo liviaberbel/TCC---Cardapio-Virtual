@@ -1328,3 +1328,108 @@ async function salvarRetirada(dados) {
   }
   return resposta.json();
 }
+
+/* ---------- Estou no local (retirada) ---------- */
+// O cliente avisa que chegou. Os dados que identificam o pedido são os mesmos da consulta.
+async function avisarChegada({ numero, telefone, nome }) {
+  if (!CONFIG.usarBackend) {
+    const digitos = somenteDigitos(telefone);
+    const pedidos = lerPedidosSimulados();
+    const pedido = pedidos.find((p) =>
+      p.numero === numero &&
+      somenteDigitos(p.cliente.telefone) === digitos &&
+      nomeCombina(nome, p.cliente.nome)
+    );
+
+    if (!pedido) throw new Error("Não encontramos esse pedido.");
+    if (pedido.tipo !== "retirada") throw new Error("Este pedido não é de retirada.");
+
+    const status = comStatusDerivado(pedido).status;
+    if (!["recebido", "preparo", "pronto"].includes(status)) {
+      throw new Error("Este pedido já foi finalizado.");
+    }
+
+    // Só grava na primeira vez; se tocar de novo, devolve o mesmo horário
+    if (!pedido.chegouEm) {
+      pedido.chegouEm = new Date().toISOString();
+      salvarPedidosSimulados(pedidos);
+    }
+
+    return { chegouEm: pedido.chegouEm };
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/pedidos/${numero}/chegada`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ telefone, nome })
+  });
+
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível avisar a loja."));
+  }
+  return resposta.json();
+}
+
+/* ---------- Ordem e destaque das categorias ---------- */
+// Pública: o cardápio usa a ordem e o destaque definidos pela proprietária
+async function listarCategoriasDoCardapio() {
+  if (!CONFIG.usarBackend) {
+    return lerCategoriasSimuladas().map((categoria, indice) => ({
+      id: categoria.id,
+      nome: categoria.nome,
+      ordem: indice + 1,
+      destaque: Boolean(categoria.destaque)
+    }));
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/categorias`);
+  if (!resposta.ok) {
+    throw new Error("Não foi possível carregar as categorias.");
+  }
+  return resposta.json();
+}
+
+// ids: todos os ids de categoria, na nova ordem
+async function reordenarCategorias(ids) {
+  if (!CONFIG.usarBackend) {
+    const categorias = lerCategoriasSimuladas();
+    const porId = new Map(categorias.map((categoria) => [categoria.id, categoria]));
+
+    if (ids.length !== categorias.length || ids.some((id) => !porId.has(id))) {
+      throw new Error("A lista de categorias mudou. Atualize a página e tente de novo.");
+    }
+
+    salvarCategoriasSimuladas(ids.map((id) => porId.get(id)));
+    return;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/categorias/ordem`, {
+    method: "PUT",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify({ ids })
+  });
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível salvar a ordem."));
+  }
+}
+
+async function definirDestaqueCategoria(id, destaque) {
+  if (!CONFIG.usarBackend) {
+    const categorias = lerCategoriasSimuladas();
+    const categoria = categorias.find((c) => c.id === id);
+    if (!categoria) throw new Error("Categoria não encontrada.");
+
+    categoria.destaque = Boolean(destaque);
+    salvarCategoriasSimuladas(categorias);
+    return;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/categorias/${id}`, {
+    method: "PUT",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify({ destaque })
+  });
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível alterar o destaque."));
+  }
+}

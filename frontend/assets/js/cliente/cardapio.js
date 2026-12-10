@@ -4,6 +4,7 @@ const LIMITE_AVISO = 5;
 
 let lojaAberta = false; // atualizado a partir do funcionamento de hoje
 let todosProdutos = [];
+let categoriasDoCardapio = []; // ordem e destaque definidos pela proprietária: [{ nome, ordem, destaque }]
 
 /* ---------- Carrinho (guardado no navegador) ---------- */
 function atualizarContador() {
@@ -196,28 +197,67 @@ function agruparPorCategoria(produtos) {
   return grupos;
 }
 
+// Carrega a ordem e o destaque das categorias (se falhar, vale a ordem dos produtos)
+async function carregarOrdemDasCategorias() {
+  try {
+    categoriasDoCardapio = await listarCategoriasDoCardapio();
+    dadosMudaram("categoriasDoCardapio", categoriasDoCardapio); // ponto de partida para as próximas conferências
+  } catch (erro) {
+    categoriasDoCardapio = [];
+  }
+}
+
+function categoriaConfigurada(nome) {
+  return categoriasDoCardapio.find((categoria) => normalizarTexto(categoria.nome) === normalizarTexto(nome));
+}
+
+function categoriaEmDestaque(nome) {
+  return Boolean(categoriaConfigurada(nome)?.destaque);
+}
+
+// Categorias na ordem da proprietária; as que não estiverem na lista vão para o fim
+function ordenarGrupos(grupos) {
+  const posicao = (nome) => {
+    const indice = categoriasDoCardapio.findIndex(
+      (categoria) => normalizarTexto(categoria.nome) === normalizarTexto(nome)
+    );
+    return indice === -1 ? Number.MAX_SAFE_INTEGER : indice;
+  };
+
+  return [...grupos.entries()].sort((a, b) => posicao(a[0]) - posicao(b[0]));
+}
+
 function mostrarCardapio(produtos) {
   const cardapio = document.getElementById("cardapio");
   const menu = document.getElementById("menu-categorias");
   cardapio.innerHTML = "";
   menu.innerHTML = "";
 
-  agruparPorCategoria(produtos).forEach((itens, categoria) => {
+  ordenarGrupos(agruparPorCategoria(produtos)).forEach(([categoria, itens]) => {
     const id = criarId(categoria);
+    const destaque = categoriaEmDestaque(categoria);
 
     const chip = document.createElement("a");
-    chip.className = "chip-categoria";
+    chip.className = "chip-categoria" + (destaque ? " chip-categoria--destaque" : "");
     chip.href = `#${id}`;
-    chip.textContent = categoria;
+    if (destaque) chip.innerHTML = `<i class="bi bi-stars"></i> `;
+    chip.append(categoria);
     menu.appendChild(chip);
 
     const secao = document.createElement("section");
-    secao.className = "categoria";
+    secao.className = "categoria" + (destaque ? " categoria--destaque" : "");
     secao.id = id;
 
     const titulo = document.createElement("h2");
     titulo.className = "categoria__titulo";
     titulo.textContent = categoria;
+
+    if (destaque) {
+      const selo = document.createElement("span");
+      selo.className = "categoria__selo";
+      selo.innerHTML = `<i class="bi bi-stars"></i> Em destaque`;
+      titulo.appendChild(selo);
+    }
 
     const grade = document.createElement("div");
     grade.className = "grade-produtos";
@@ -303,8 +343,18 @@ async function atualizarCardapio() {
   const produtos = await listarProdutos();
   const mudaramProdutos = dadosMudaram("produtos", produtos);
 
+  // A proprietária pode ter mudado a ordem ou o destaque das categorias
+  let mudaramCategorias = false;
+  try {
+    const categorias = await listarCategoriasDoCardapio();
+    mudaramCategorias = dadosMudaram("categoriasDoCardapio", categorias);
+    if (mudaramCategorias) categoriasDoCardapio = categorias;
+  } catch (erro) {
+    // sem conexão: continua com a ordem que já está na tela
+  }
+
   if (mudaramProdutos) todosProdutos = produtos;
-  if (mudaramProdutos || mudouLoja) aplicarBusca();
+  if (mudaramProdutos || mudaramCategorias || mudouLoja) aplicarBusca();
 }
 
 async function iniciar() {
@@ -313,6 +363,8 @@ async function iniciar() {
   } catch (erro) {
     // Mesmo sem o horário, o cardápio precisa aparecer
   }
+
+    await carregarOrdemDasCategorias();
 
   try {
     todosProdutos = await listarProdutos();

@@ -25,9 +25,6 @@
       Organize o cardápio em seções, como "Brownies" ou "Fondue". Cada produto pertence a uma categoria.
     </p>
 
-    <div id="aviso-categorias" class="aviso" role="status" hidden></div>
-    <div id="erro-categorias" class="mensagem-erro" role="alert" hidden></div>
-
     <section class="bloco-interno">
       <h2>Nova categoria</h2>
       <form id="form-categoria" class="form-linha">
@@ -41,18 +38,13 @@
 
     <section class="bloco-interno">
       <h2>Suas categorias</h2>
-      <div class="tabela-rolagem">
-        <table class="tabela">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Produtos</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody id="tabela-categorias"></tbody>
-        </table>
-      </div>
+      <p class="nota">
+        Esta é a ordem do cardápio. Arraste pela alça <i class="bi bi-grip-vertical"></i> ou use as setas
+        para mudar. A estrela <i class="bi bi-star"></i> coloca a categoria em destaque, ótimo para
+        temporadas como Natal e Páscoa (pode destacar mais de uma).
+      </p>
+
+      <ul id="lista-categorias" class="lista-ordenavel"></ul>
       <p id="sem-categorias" class="nota" hidden>Nenhuma categoria cadastrada ainda.</p>
     </section>
   </main>
