@@ -2,8 +2,11 @@ async function enviarPedido(pedido) {
   // Simulação enquanto o back-end não está pronto
   if (!CONFIG.usarBackend) {
     const funcionamento = await buscarFuncionamento();
-    if (!situacaoDaLoja(funcionamento).aberta) {
-      throw new Error("A loja não está recebendo pedidos neste momento.");
+    const situacaoLoja = situacaoDaLoja(funcionamento);
+    if (!situacaoLoja.aberta) {
+      throw new Error(situacaoLoja.estado === "pausada"
+        ? situacaoLoja.mensagem
+        : "A loja não está recebendo pedidos neste momento.");
     }
 
     const tipo = pedido.tipo === "retirada" ? "retirada" : "entrega";
@@ -186,13 +189,32 @@ async function buscarResumoPainel() {
 
 // Produtos de exemplo (nomes e preços só para teste).
 const produtosIniciais = [
-  { id: 1, categoria: "Torta cookie", nome: "Torta cookie Nutella", descricao: "Massa de cookie com recheio cremoso de Nutella.", preco: 20.0, status: "disponivel", imagem: "../assets/img/produtos/torta-cookie-nutella.jpeg" },
-  { id: 2, categoria: "Torta cookie", nome: "Torta cookie Kinder Bueno", descricao: "Massa de cookie com recheio de Kinder Bueno.", preco: 20.0, status: "disponivel", imagem: "../assets/img/produtos/torta-cookie-kinder.jpeg" },
-  { id: 3, categoria: "Cascão trufado", nome: "Cascão trufado de Kinder Bueno", descricao: "Cascão recheado com creme branco, Nutella e creme Galak com pedaços de biscoito Oreo, envolto em cobertura suave de chocolate branco com pedacinhos de oreo", preco: 23.0, status: "disponivel", imagem: "../assets/img/produtos/cascao-kinder.jpeg" },
-  { id: 4, categoria: "Tortas geladas", nome: "Torta gelada de limão", descricao: "Base crocante com mousse de limão.", preco: 40.0, status: "disponivel", imagem: null },
-  { id: 5, categoria: "Brownies", nome: "Brownie tradicional", descricao: "Brownie macio de chocolate.", preco: 8.0, status: "disponivel", imagem: null },
-  { id: 6, categoria: "Fondue", nome: "Fondue de chocolate", descricao: "Chocolate quente para mergulhar frutas.", preco: 35.0, status: "disponivel", imagem: null },
-  { id: 7, categoria: "Copos da felicidade", nome: "Copo da felicidade de morango", descricao: "Camadas de creme, morango e chocolate.", preco: 14.0, status: "disponivel", imagem: null }
+  { id: 1, categoria: "Torta cookie", nome: "Torta cookie Nutella", descricao: "Massa de cookie com recheio cremoso de Nutella.", preco: 20.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-cookie-nutella.jpeg" },
+  { id: 2, categoria: "Torta cookie", nome: "Torta cookie Kinder Bueno", descricao: "Massa de cookie com recheio de Kinder Bueno.", preco: 20.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-cookie-kinder.jpeg" },
+
+  { id: 3, categoria: "Cascão trufado", nome: "Cascão trufado Kinder Bueno", descricao: "Cascão recheado com creme branco , Nutella e creme Bueno, envolto em cobertura suave de chocolate branco.", preco: 23.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/cascao-kinder.jpeg" },
+  { id: 4, categoria: "Cascão trufado", nome: "Cascão trufado Galak com Oreo", descricao: "Cascão recheado com creme branco , Nutella e creme Galak com pedaços de biscoito Oreo, envolto em cobertura suave de chocolate branco com pedacinhos de Oreo.", preco: 23.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/cascao-galak-com-oreo.jpeg" },
+  { id: 5, categoria: "Cascão trufado", nome: "Cascão trufado Ninho com Nutella", descricao: "Cascão recheado com creme de Ninho e Nutella, envolto em cobertura suave de chocolate blend.", preco: 23.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/cascao-ninho-com-untella.jpeg" },
+
+  { id: 6, categoria: "Tortas geladas", nome: "Torta gelada Rafaello", descricao: "Uma delicada camada base crocante de biscoito Maizena, seguida por um cremoso mousse trufado de leite Ninho, próxima camada traz um mousse aveludado de chocolate branco com coco ralado, finalizado com uma generosa ganache de chocolate branco e bombom Rafaello.", preco: 25.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-gelada-rafaello.jpeg" },
+  { id: 7, categoria: "Tortas geladas", nome: "Torta gelada Ferrero Rocher", descricao: "Base crocante de biscoito com chocolate 50% cacau, seguida por um cremoso mousse de chocolate Blend Sicão com um irresistível toque de Nutella. Para finalizar, uma generosa ganache de chocolate blend com amendoim triturados.", preco: 25.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-gelada-ferrero.jpeg" },
+  { id: 8, categoria: "Tortas geladas", nome: "Torta gelada Três Chocolates", descricao: "Base crocante de biscoito com chocolate 50% cacau, seguida por um mousse de chocolate meio amargo e uma camada irresistível mousse de chocolate ao leite. Para finalizar, uma generosa ganache de chocolate branco nobre Sicão.", preco: 25.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-gelada-tres-chocolates.jpeg" },
+  { id: 9, categoria: "Tortas geladas", nome: "Torta gelada Choco Maracujá", descricao: "Base crocante de biscoito com cacau em pó 50% , uma camada de mousse chocolate nobre Sicão, mousse cremoso de maracujá finalizada com geleia caseira de maracujá.", preco: 25.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/torta-gelada-maracuja.jpeg" },
+
+  { id: 10, categoria: "Brownies", nome: "Brownie Ninho com Nutella", descricao: "Pedaço de Brownie, brigadeiro de Ninho, Nutella e Kinder Bueno.", preco: 18.0, status: "disponivel", unidadeMedida: "g", medida: "100", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/brownie-ninho-com-nutella.jpeg" },
+  
+  { id: 11, categoria: "Fondue", nome: "Fondue Mesclado", descricao: "Fondue de Chocolate Branco e chocolate Blend, com frutas frescas.", preco: 35.0, status: "disponivel", unidadeMedida: "ml", medida: "355", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/fondue-mesclado.jpeg" },
+  
+  { id: 12, categoria: "Copos da felicidade", nome: "Fondue Gelado Morango", descricao: "Creme branco, pedaços de Brownie, fondue de chocolate Blend, pedaços de morango.", preco: 25.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/fondue-gelado-morango.jpeg" },
+  { id: 13, categoria: "Copos da felicidade", nome: "Fondue Gelado Morango e Uva", descricao: "Creme branco, pedaços de Brownie, fondue de chocolate Blend, pedaços de morango e uva.", preco: 25.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/fondue-gelado-morango-e-uva.jpeg" },
+  { id: 14, categoria: "Copos da felicidade", nome: "Copo Tropical", descricao: "Delicioso mousse de ninho, brigadeiro de ninho, uvas Thompson e Morangos.", preco: 25.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/copo-tropical.jpeg" },
+  { id: 15, categoria: "Copos da felicidade", nome: "Copo Ninho com Nutella", descricao: "Brigadeiro de Ninho, Brownie, Nutella e Morangos.", preco: 28.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/copo-ninho-com-nutella.jpeg" },
+
+  { id: 16, categoria: "GordeNoffes", nome: "Merengue", descricao: "Creme branco, creme especial de Ninho, pedaços de morango e suspiro.", preco: 25.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/merengue.jpeg" },
+  { id: 17, categoria: "GordeNoffes", nome: "Banoffee", descricao: "Creme de doce de leite, massinha de biscoito crocante, banana e chantininho.", preco: 28.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/banoffe.jpeg" },
+
+  { id: 18, categoria: "Bolo no Pote", nome: "Matilda", descricao: "Massa de bolo black com recheio de brigadeiro 50% cacau.", preco: 18.0, status: "disponivel", unidadeMedida: "ml", medida: "200", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/bolo-no-pote-matilda.jpeg" },
+
 ];
 
 const CHAVE_PRODUTOS = "produtosSimulados";
@@ -542,7 +564,9 @@ async function buscarFuncionamento() {
 // dados: { aberta, abertura, fechamento, entregaMin, entregaMax }
 async function salvarFuncionamento(dados) {
   if (!CONFIG.usarBackend) {
-    const registro = { ...dados, data: hojeISO() };
+    const atual = await buscarFuncionamento();
+    const pausa = atual && atual.data === hojeISO() ? atual.pausa : null;
+    const registro = { ...dados, data: hojeISO(), ...(pausa ? { pausa } : {}) };
     localStorage.setItem(CHAVE_FUNCIONAMENTO, JSON.stringify(registro));
     return registro;
   }
@@ -1432,4 +1456,68 @@ async function definirDestaqueCategoria(id, destaque) {
   if (!resposta.ok) {
     throw new Error(await mensagemDeErro(resposta, "Não foi possível alterar o destaque."));
   }
+}
+
+/* ---------- Pausa dos atendimentos ---------- */
+// minutos: de 1 a 720, ou null para "até eu retomar"; mensagem: texto opcional para os clientes
+async function pausarAtendimentos({ minutos = null, mensagem = "" } = {}) {
+  const texto = String(mensagem || "").trim();
+
+  if (texto.length > 120) {
+    throw new Error("A mensagem aceita até 120 caracteres.");
+  }
+  if (minutos !== null && (!Number.isInteger(minutos) || minutos < 1 || minutos > 720)) {
+    throw new Error("Escolha um tempo de pausa válido.");
+  }
+
+  if (!CONFIG.usarBackend) {
+    const funcionamento = await buscarFuncionamento();
+
+    if (!funcionamento || funcionamento.data !== hojeISO() || !funcionamento.aberta) {
+      throw new Error("Defina o funcionamento de hoje, com a loja aberta, antes de pausar.");
+    }
+
+    const registro = {
+      ...funcionamento,
+      pausa: {
+        ate: minutos ? new Date(Date.now() + minutos * 60000).toISOString() : null,
+        mensagem: texto
+      }
+    };
+
+    localStorage.setItem(CHAVE_FUNCIONAMENTO, JSON.stringify(registro));
+    return registro;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/funcionamento/pausa`, {
+    method: "POST",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify({ minutos, mensagem: texto })
+  });
+
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível pausar os atendimentos."));
+  }
+  return resposta.json();
+}
+
+async function retomarAtendimentos() {
+  if (!CONFIG.usarBackend) {
+    const funcionamento = await buscarFuncionamento();
+    if (!funcionamento) return null;
+
+    const { pausa, ...semPausa } = funcionamento;
+    localStorage.setItem(CHAVE_FUNCIONAMENTO, JSON.stringify(semPausa));
+    return semPausa;
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/funcionamento/pausa`, {
+    method: "DELETE",
+    headers: cabecalhosProprietaria()
+  });
+
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível retomar os atendimentos."));
+  }
+  return resposta.json();
 }

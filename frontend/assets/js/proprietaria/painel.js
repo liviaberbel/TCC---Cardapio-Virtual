@@ -60,10 +60,14 @@ function mostrarSituacaoLoja(funcionamento) {
   const situacao = situacaoDaLoja(funcionamento);
 
   const selo = document.getElementById("situacao-loja");
-  selo.textContent = situacao.aberta ? "Recebendo pedidos" : "Sem receber pedidos";
+  selo.textContent = situacao.aberta
+    ? "Recebendo pedidos"
+    : situacao.estado === "pausada" ? "Pedidos pausados" : "Sem receber pedidos";
   selo.className = `selo ${situacao.aberta ? "selo--disponivel" : "selo--esgotado"}`;
 
   document.getElementById("mensagem-situacao").textContent = situacao.mensagem;
+
+  mostrarPausa(situacao);
 }
 
 // Quando a loja não funciona hoje, os campos de horário ficam desabilitados
@@ -183,3 +187,54 @@ async function atualizarPainel() {
 }
 
 atualizarPeriodicamente(atualizarPainel, 15);
+
+/* ---------- Pausar atendimentos ---------- */
+function mostrarPausa(situacao) {
+  const pausada = situacao.estado === "pausada";
+  const podePausar = situacao.aberta;
+
+  const selo = document.getElementById("situacao-pausa");
+  selo.textContent = pausada ? "Pausado" : situacao.aberta ? "Atendendo" : "Loja fechada";
+  selo.className = `selo ${pausada ? "selo--esgotado" : situacao.aberta ? "selo--disponivel" : "selo--esgotado"}`;
+
+  document.getElementById("pausa-opcoes").hidden = !podePausar;
+  document.getElementById("btn-retomar").hidden = !pausada;
+
+  const texto = document.getElementById("texto-pausa-atual");
+  if (pausada) {
+    texto.textContent = `Os clientes estão vendo: “${situacao.mensagem}”`;
+    texto.hidden = false;
+  } else if (!situacao.aberta) {
+    texto.textContent = "A pausa só pode ser usada com a loja aberta.";
+    texto.hidden = false;
+  } else {
+    texto.hidden = true;
+  }
+}
+
+document.querySelectorAll("[data-minutos]").forEach((botao) => {
+  botao.addEventListener("click", async () => {
+    const minutos = Number(botao.dataset.minutos) || null; // 0 = até retomar
+
+    try {
+      const salvo = await pausarAtendimentos({
+        minutos,
+        mensagem: document.getElementById("mensagem-pausa").value
+      });
+      mostrarSituacaoLoja(salvo);
+      mostrarToast("Pedidos pausados. Os clientes já veem o aviso.", "info");
+    } catch (erro) {
+      mostrarToast(erro.message, "erro");
+    }
+  });
+});
+
+document.getElementById("btn-retomar").addEventListener("click", async () => {
+  try {
+    const salvo = await retomarAtendimentos();
+    mostrarSituacaoLoja(salvo);
+    mostrarToast("Pedidos retomados!", "sucesso");
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+});

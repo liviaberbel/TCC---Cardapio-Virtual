@@ -168,6 +168,18 @@ function situacaoDaLoja(funcionamento) {
     return { aberta: false, estado: "depois", mensagem: `Pedidos encerrados por hoje (fechamos às ${funcionamento.fechamento}).` };
   }
 
+    // Pausa dos atendimentos (só vale com a loja aberta e dura até a hora marcada ou até a proprietária retomar)
+  const pausa = funcionamento.pausa;
+  if (pausa && (!pausa.ate || Date.now() < Date.parse(pausa.ate))) {
+    const hora = pausa.ate
+      ? new Date(pausa.ate).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : null;
+    const base = (pausa.mensagem || "").trim()
+      || "Estamos com muitos pedidos e pausamos os atendimentos por um momento.";
+
+    return { aberta: false, estado: "pausada", mensagem: hora ? `${base} Voltamos às ${hora}.` : base };
+  }
+
   return { aberta: true, estado: "aberta", mensagem: `Aberto agora · pedidos até as ${funcionamento.fechamento}` };
 }
 

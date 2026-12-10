@@ -1300,3 +1300,10 @@
 .botao-icone--ativo {
   color: #f786a3;
 }
+
+.botoes-pausa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}

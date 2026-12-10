@@ -3,6 +3,7 @@
 const LIMITE_AVISO = 5;
 
 let lojaAberta = false; // atualizado a partir do funcionamento de hoje
+let estadoLoja = ""; // "aberta", "pausada", "fechada"...
 let todosProdutos = [];
 let categoriasDoCardapio = []; // ordem e destaque definidos pela proprietária: [{ nome, ordem, destaque }]
 
@@ -14,6 +15,10 @@ function atualizarContador() {
   const total = calcularQuantidade(lerCarrinho());
   contador.textContent = total;
   contador.hidden = total === 0;
+}
+
+function textoLojaFechada() {
+  return estadoLoja === "pausada" ? "Pedidos pausados" : "Loja fechada";
 }
 
 function quantidadeNoCarrinho(id) {
@@ -62,7 +67,7 @@ function atualizarBotao(botao, produto) {
 
   botao.disabled = noLimite || !lojaAberta;
   botao.textContent = !lojaAberta
-    ? "Loja fechada"
+    ? textoLojaFechada()
     : noLimite
       ? "Máximo no carrinho"
       : "Adicionar";
@@ -285,6 +290,7 @@ function aplicarBusca() {
 
 /* ---------- Funcionamento e WhatsApp ---------- */
 // Devolve true quando a situação da loja (aberta ou fechada) mudou
+// Devolve true quando a situação da loja (aberta, fechada ou pausada) mudou
 async function atualizarFuncionamento() {
   let funcionamento = null;
 
@@ -295,7 +301,8 @@ async function atualizarFuncionamento() {
   }
 
   const situacao = situacaoDaLoja(funcionamento);
-  const partes = [situacao.mensagem];
+  const pausada = situacao.estado === "pausada";
+  const partes = [pausada ? "Pedidos pausados por um momento" : situacao.mensagem];
 
   if (["aberta", "antes"].includes(situacao.estado)) {
     partes.push(`Entrega em ${funcionamento.entregaMin} a ${funcionamento.entregaMax} minutos`);
@@ -307,8 +314,16 @@ async function atualizarFuncionamento() {
   document.getElementById("ponto-horario")
     ?.classList.toggle("aviso-horario__ponto--fechado", !situacao.aberta);
 
-  const mudou = situacao.aberta !== lojaAberta;
+  // Faixa com a mensagem da proprietária durante a pausa
+  const faixa = document.getElementById("faixa-pausa");
+  if (faixa) {
+    faixa.hidden = !pausada;
+    if (pausada) document.getElementById("texto-pausa").textContent = situacao.mensagem;
+  }
+
+  const mudou = situacao.aberta !== lojaAberta || situacao.estado !== estadoLoja;
   lojaAberta = situacao.aberta;
+  estadoLoja = situacao.estado;
   return mudou;
 }
 

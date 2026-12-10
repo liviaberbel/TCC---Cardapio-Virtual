@@ -36,6 +36,36 @@
 
     <section class="bloco-interno">
   <div class="cabecalho-bloco">
+    <h2>Pausar atendimentos</h2>
+    <span id="situacao-pausa" class="selo"></span>
+  </div>
+  <p class="nota">
+    Muitos pedidos ao mesmo tempo? Pause por um tempo: os clientes continuam vendo o cardápio,
+    mas não conseguem finalizar pedidos. Vale só para hoje.
+  </p>
+  <p id="texto-pausa-atual" class="nota" hidden></p>
+
+  <div id="pausa-opcoes">
+    <div class="campo">
+      <label for="mensagem-pausa">Mensagem para os clientes (opcional)</label>
+      <input type="text" id="mensagem-pausa" maxlength="120" placeholder="Ex.: Voltamos em instantes, estamos com muitos pedidos!">
+    </div>
+
+    <div class="botoes-pausa">
+      <button type="button" class="botao botao--contorno" data-minutos="15">Pausar 15 min</button>
+      <button type="button" class="botao botao--contorno" data-minutos="30">Pausar 30 min</button>
+      <button type="button" class="botao botao--contorno" data-minutos="60">Pausar 1 hora</button>
+      <button type="button" class="botao botao--contorno" data-minutos="0">Pausar até eu retomar</button>
+    </div>
+  </div>
+
+  <button type="button" id="btn-retomar" class="botao" hidden>
+    <i class="bi bi-play-circle"></i> Retomar pedidos agora
+  </button>
+</section>
+
+    <section class="bloco-interno">
+  <div class="cabecalho-bloco">
     <h2>Funcionamento de hoje</h2>
     <span id="situacao-loja" class="selo"></span>
   </div>

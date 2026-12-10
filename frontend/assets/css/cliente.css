@@ -791,3 +791,21 @@ body {
   font-weight: 800;
   vertical-align: middle;
 }
+
+/* ---------- Pausa dos atendimentos ---------- */
+.faixa-pausa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #5e4d45;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: center;
+}
+
+.faixa-pausa i {
+  font-size: 1.3rem;
+  color: #3ce4e6;
+}
