@@ -24,6 +24,11 @@
       <div>
         <h1 class="titulo-pagina">Pedidos</h1>
         <p class="subtitulo-pagina">Pedidos recebidos, do mais recente para o mais antigo.</p>
+        <div class="barra-acoes">
+          <button type="button" id="btn-novo-pedido" class="botao">
+            <i class="bi bi-plus-lg"></i> Novo pedido
+          </button>
+</div>
       </div>
       <div id="alerta-novos" class="alerta-novos" role="alert" hidden>
         <span id="texto-alerta-novos"></span>
@@ -174,11 +179,150 @@
 
   <section id="comanda" class="comanda" aria-hidden="true"></section>
 
+  <dialog id="novo-pedido" class="dialogo dialogo--larga">
+  <div class="dialogo__cabecalho">
+    <h2>Novo pedido da loja</h2>
+    <button type="button" id="fechar-novo-pedido" class="botao-icone" aria-label="Fechar">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <form id="form-novo-pedido" class="dialogo__corpo novo-pedido">
+    <section class="detalhe">
+      <h3>1. Como o pedido chegou?</h3>
+      <div class="campo">
+        <label for="np-canal">Canal</label>
+        <select id="np-canal" name="canal">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="telefone">Telefone</option>
+          <option value="balcao">Pessoalmente (balcão)</option>
+          <option value="outro">Outro</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="detalhe">
+      <h3>2. Cliente</h3>
+      <div class="campos">
+        <div class="campo">
+          <label for="np-nome">Nome</label>
+          <input type="text" id="np-nome" name="nome" maxlength="80" required>
+        </div>
+        <div class="campo">
+          <label for="np-telefone">Telefone com DDD</label>
+          <input type="tel" id="np-telefone" name="telefone" placeholder="(11) 91234-5678" required>
+        </div>
+      </div>
+    </section>
+
+    <section class="detalhe">
+      <h3>3. Produtos</h3>
+      <div class="busca">
+        <i class="bi bi-search"></i>
+        <input type="search" id="np-busca" placeholder="Buscar produto..." aria-label="Buscar produto">
+      </div>
+      <ul id="np-produtos" class="np-produtos"></ul>
+    </section>
+
+    <section class="detalhe">
+      <h3>4. Entrega ou retirada</h3>
+      <div class="np-opcoes">
+        <label class="opcao-simples">
+          <input type="radio" name="tipo" value="entrega" checked>
+          <span>Entrega</span>
+        </label>
+        <label id="np-opcao-retirada" class="opcao-simples" hidden>
+          <input type="radio" name="tipo" value="retirada">
+          <span>Retirada no local</span>
+        </label>
+      </div>
+
+      <fieldset id="np-entrega" class="grupo-formulario">
+        <div class="campos">
+          <div class="campo">
+            <label for="np-bairro">Bairro</label>
+            <select id="np-bairro" required>
+              <option value="">Escolha o bairro</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="np-cep">CEP (opcional)</label>
+            <input type="text" id="np-cep" name="cep" inputmode="numeric" placeholder="00000-000">
+          </div>
+          <div class="campo">
+            <label for="np-rua">Rua</label>
+            <input type="text" id="np-rua" name="rua" maxlength="120" required>
+          </div>
+          <div class="campo">
+            <label for="np-numero">Número</label>
+            <input type="text" id="np-numero" name="numero" maxlength="10" required>
+          </div>
+          <div class="campo">
+            <label for="np-complemento">Complemento</label>
+            <input type="text" id="np-complemento" name="complemento" maxlength="60">
+          </div>
+          <div class="campo">
+            <label for="np-referencia">Ponto de referência</label>
+            <input type="text" id="np-referencia" name="referencia" maxlength="100">
+          </div>
+        </div>
+      </fieldset>
+
+      <p id="np-retirada" class="nota" hidden></p>
+    </section>
+
+    <section class="detalhe">
+      <h3>5. Pagamento</h3>
+      <div class="np-opcoes">
+        <label class="opcao-simples"><input type="radio" name="pagamento" value="pix" checked><span>Pix</span></label>
+        <label class="opcao-simples"><input type="radio" name="pagamento" value="debito"><span>Débito</span></label>
+        <label class="opcao-simples"><input type="radio" name="pagamento" value="credito"><span>Crédito</span></label>
+        <label class="opcao-simples"><input type="radio" name="pagamento" value="dinheiro"><span>Dinheiro</span></label>
+      </div>
+      <div id="np-campo-troco" class="campo" hidden>
+        <label for="np-troco">Troco para quanto?</label>
+        <input type="text" id="np-troco" name="troco" maxlength="20" placeholder="Ex.: 50">
+      </div>
+    </section>
+
+    <section class="detalhe">
+      <h3>6. Cupom e observações</h3>
+      <div class="form-linha">
+        <div class="campo">
+          <label for="np-cupom">Cupom (opcional)</label>
+          <input type="text" id="np-cupom" maxlength="20" autocomplete="off">
+        </div>
+        <button type="button" id="np-btn-cupom" class="botao botao--contorno">Aplicar</button>
+      </div>
+      <p id="np-texto-cupom" class="nota" hidden></p>
+
+      <div class="campo">
+        <label for="np-obs">Observações</label>
+        <textarea id="np-obs" name="observacoes" rows="2" maxlength="300"></textarea>
+      </div>
+    </section>
+
+    <section class="detalhe np-resumo">
+      <h3>Resumo</h3>
+      <div class="detalhe-linha"><span id="np-qtd-itens">Nenhum item</span><span id="np-subtotal">R$ 0,00</span></div>
+      <div id="np-linha-desconto" class="detalhe-linha" hidden><span>Desconto do cupom</span><span id="np-desconto"></span></div>
+      <div class="detalhe-linha"><span>Taxa de entrega</span><span id="np-taxa">R$ 0,00</span></div>
+      <div class="detalhe-linha np-total"><strong>Total</strong><strong id="np-total">R$ 0,00</strong></div>
+    </section>
+
+    <div class="dialogo__rodape">
+      <button type="button" id="np-cancelar" class="botao botao--contorno">Cancelar</button>
+      <button type="submit" id="np-registrar" class="botao">Registrar pedido</button>
+    </div>
+  </form>
+</dialog>
+
   <script src="../assets/js/config.js"></script>
   <script src="../assets/js/utils.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/proprietaria/auth.js"></script>
   <script src="../assets/js/proprietaria/menu.js"></script>
   <script src="../assets/js/proprietaria/pedidos.js"></script>
+  <script src="../assets/js/proprietaria/novo-pedido.js"></script>
 </body>
 </html>

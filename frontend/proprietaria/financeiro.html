@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gordelicias da Lari | Financeiro</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <link rel="stylesheet" href="../assets/css/variaveis.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/componentes.css">
+  <link rel="stylesheet" href="../assets/css/proprietaria.css">
+</head>
+<body class="layout-interno" data-pagina="financeiro">
+
+  <aside id="menu-lateral" class="menu-lateral"></aside>
+
+  <main class="conteudo-interno">
+    <h1 class="titulo-pagina">Financeiro</h1>
+    <p class="subtitulo-pagina">
+      Faturamento e desempenho da loja. O faturamento é o que os clientes pagaram (produtos, menos desconto,
+      mais taxa de entrega). Pedidos cancelados não entram nas contas.
+    </p>
+
+    <section class="bloco-interno">
+      <div class="periodos" role="group" aria-label="Período">
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="hoje">Hoje</button>
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="ontem">Ontem</button>
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="7dias">7 dias</button>
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="30dias">30 dias</button>
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="mes">Este mês</button>
+        <button type="button" class="botao botao--contorno botao--pequeno" data-periodo="datas">Escolher datas</button>
+      </div>
+
+      <form id="form-datas" class="form-linha" hidden>
+        <div class="campo">
+          <label for="data-de">De</label>
+          <input type="date" id="data-de" required>
+        </div>
+        <div class="campo">
+          <label for="data-ate">Até</label>
+          <input type="date" id="data-ate" required>
+        </div>
+        <button type="submit" class="botao">Ver</button>
+      </form>
+
+      <p id="texto-periodo" class="nota"></p>
+    </section>
+
+    <section id="cartoes" class="cartoes-financeiro"></section>
+
+    <section class="bloco-interno">
+      <h2>Faturamento dia a dia</h2>
+      <p id="aviso-grafico" class="nota" hidden>Escolha um período com mais de um dia para ver o gráfico.</p>
+      <div id="grafico"></div>
+      <p id="detalhe-dia" class="nota" hidden></p>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Formas de pagamento</h2>
+      <div id="pagamentos"></div>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Entregas e retiradas</h2>
+      <div id="tipos"></div>
+    </section>
+
+        <section class="bloco-interno">
+      <h2>Produtos</h2>
+
+      <h3 class="subtitulo-bloco">Mais vendidos</h3>
+      <div id="mais-vendidos"></div>
+
+      <h3 class="subtitulo-bloco">Menos vendidos</h3>
+      <div id="menos-vendidos"></div>
+
+      <h3 class="subtitulo-bloco">Sem vendas no período</h3>
+      <p class="nota">Produtos do cardápio que ninguém pediu. Bom para decidir o que promover ou tirar.</p>
+      <div id="sem-vendas"></div>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Categorias</h2>
+      <p class="nota">Vendas de produtos por categoria (antes do desconto e sem a taxa de entrega).</p>
+      <div id="categorias"></div>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Horários de pico</h2>
+      <p id="texto-pico" class="nota"></p>
+      <div id="horarios"></div>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Bairros</h2>
+      <p class="nota">De onde vêm as entregas (as retiradas não entram aqui).</p>
+      <div id="bairros"></div>
+    </section>
+
+    <section class="bloco-interno">
+      <h2>Cupons</h2>
+      <div id="cupons"></div>
+    </section>
+  </main>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/proprietaria/auth.js"></script>
+  <script src="../assets/js/proprietaria/menu.js"></script>
+  <script src="../assets/js/proprietaria/financeiro.js"></script>
+</body>
+</html>

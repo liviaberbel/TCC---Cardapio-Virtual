@@ -176,6 +176,9 @@ function abrirDetalhes(pedido) {
   const cliente = criarBloco("Cliente");
   cliente.appendChild(criarParagrafo(pedido.cliente.nome));
   cliente.appendChild(criarParagrafo(pedido.cliente.telefone));
+    if (pedido.origem === "loja") {
+    cliente.appendChild(criarParagrafo(`Pedido feito pela loja (${nomeCanal(pedido.canal)})`));
+  }
 
   const ordemDoCliente = pedido.cliente.pedidosDoCliente;
   if (ordemDoCliente && pedido.status !== "cancelado") {
@@ -308,6 +311,13 @@ function criarLinha(pedido) {
 
   const celulaStatus = document.createElement("td");
   celulaStatus.appendChild(criarSeloStatus(pedido.status, pedido.tipo));
+
+    if (pedido.origem === "loja") {
+    const tagLoja = document.createElement("span");
+    tagLoja.className = "tag-tipo";
+    tagLoja.textContent = `Loja · ${nomeCanal(pedido.canal)}`;
+    celulaStatus.append(document.createElement("br"), tagLoja);
+  }
 
     if (pedido.tipo === "retirada") {
     const tag = document.createElement("span");

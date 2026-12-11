@@ -457,3 +457,16 @@ function nomeCombina(digitado, nomeDoPedido) {
   const palavrasDoPedido = normalizarTexto(String(nomeDoPedido)).split(/\s+/);
   return palavrasDigitadas.every((palavra) => palavrasDoPedido.includes(palavra));
 }
+
+// Por onde o pedido chegou
+const NOMES_CANAL = {
+  site: "Site",
+  whatsapp: "WhatsApp",
+  telefone: "Telefone",
+  balcao: "Balcão",
+  outro: "Outro"
+};
+
+function nomeCanal(canal) {
+  return NOMES_CANAL[canal] || "Loja";
+}

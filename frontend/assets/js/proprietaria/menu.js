@@ -9,7 +9,8 @@ const itensMenu = [
   { id: "cupons", texto: "Cupons", icone: "bi-ticket-perforated", link: "cupons.html" },
   { id: "frase", texto: "Frase inicial", icone: "bi-chat-quote", link: "frase.html" },
   { id: "pedidos", texto: "Pedidos", icone: "bi-receipt", link: "pedidos.html" },
-  { id: "clientes", texto: "Clientes", icone: "bi-people", link: "clientes.html" }
+  { id: "clientes", texto: "Clientes", icone: "bi-people", link: "clientes.html" },
+  { id: "financeiro", texto: "Financeiro", icone: "bi-graph-up-arrow", link: "financeiro.html" },
 ];
 
 function montarMenu() {

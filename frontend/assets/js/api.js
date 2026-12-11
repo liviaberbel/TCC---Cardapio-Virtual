@@ -211,7 +211,7 @@ const produtosIniciais = [
   { id: 15, categoria: "Copos da felicidade", nome: "Copo Ninho com Nutella", descricao: "Brigadeiro de Ninho, Brownie, Nutella e Morangos.", preco: 28.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/copo-ninho-com-nutella.jpeg" },
 
   { id: 16, categoria: "GordeNoffes", nome: "Merengue", descricao: "Creme branco, creme especial de Ninho, pedaços de morango e suspiro.", preco: 25.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/merengue.jpeg" },
-  { id: 17, categoria: "GordeNoffes", nome: "Banoffee", descricao: "Creme de doce de leite, massinha de biscoito crocante, banana e chantininho.", preco: 28.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/banoffe.jpeg" },
+  { id: 17, categoria: "GordeNoffes", nome: "Banoffee", descricao: "Creme de doce de leite, massinha de biscoito crocante, banana e chantininho.", preco: 28.0, status: "disponivel", unidadeMedida: "ml", medida: "300", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/banoffee.jpeg" },
 
   { id: 18, categoria: "Bolo no Pote", nome: "Matilda", descricao: "Massa de bolo black com recheio de brigadeiro 50% cacau.", preco: 18.0, status: "disponivel", unidadeMedida: "ml", medida: "200", pessoasMin: "1", pessoasMax: "2", imagem: "../assets/img/produtos/bolo-no-pote-matilda.jpeg" },
 
@@ -385,14 +385,25 @@ async function salvarProduto(dados, foto, id = null) {
   return resposta.json();
 }
 
-async function listarPedidos() {
+// periodo (opcional): { de, ate } em AAAA-MM-DD, inclusive nos dois lados
+async function listarPedidos(periodo = {}) {
   // Na simulação, devolve os pedidos guardados no navegador, do mais recente para o mais antigo.
   // Pedidos de dias anteriores que não foram entregues nem cancelados aparecem como "finalizado".
   if (!CONFIG.usarBackend) {
-    return comOrdemDoCliente(lerPedidosSimulados()).reverse().map(comStatusDerivado);
+    let pedidos = comOrdemDoCliente(lerPedidosSimulados()).reverse().map(comStatusDerivado);
+
+    if (periodo.de) pedidos = pedidos.filter((pedido) => dataISOLocal(pedido.data) >= periodo.de);
+    if (periodo.ate) pedidos = pedidos.filter((pedido) => dataISOLocal(pedido.data) <= periodo.ate);
+
+    return pedidos;
   }
 
-  const resposta = await fetch(`${CONFIG.apiUrl}/pedidos`, {
+  const filtros = new URLSearchParams();
+  if (periodo.de) filtros.set("de", periodo.de);
+  if (periodo.ate) filtros.set("ate", periodo.ate);
+  const consulta = filtros.toString();
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/pedidos${consulta ? `?${consulta}` : ""}`, {
     headers: { Authorization: `Bearer ${tokenProprietaria()}` }
   });
 
@@ -779,7 +790,34 @@ async function salvarFrase(dados) {
 const CHAVE_BAIRROS = "bairrosSimulados";
 
 // Bairro de exemplo, só para a simulação. A proprietária pode editar ou excluir.
-const bairrosIniciais = [{ id: 1, nome: "Centro", taxa: 5.0 }];
+const bairrosIniciais = [
+  { id: 1, nome: "Centro", taxa: 5.0 },
+  { id: 2, nome: "Jardim Serra Azul", taxa: 3.0 },
+  { id: 3, nome: "Solar da Mantiqueira", taxa: 3.0 },
+  { id: 4, nome: "Jardim São João", taxa: 3.0 },
+  { id: 5, nome: "Jardim São João II", taxa: 3.0 },
+  { id: 6, nome: "Jardim Vale dos Lagos", taxa: 3.0 },
+  { id: 7, nome: "Terra Preta", taxa: 5.0 },
+  { id: 8, nome: "Loteamento Morada do Gigante", taxa: 5.0 },
+  { id: 9, nome: "Loteamento Morada do Gigante II", taxa: 5.0 },
+  { id: 10, nome: "Vila Sanches", taxa: 3.0 },
+  { id: 11, nome: "Bairro dos Nogueiras", taxa: 3.0 },
+  { id: 12, nome: "Bairro dos Nogueiras 2", taxa: 3.0 },
+  { id: 13, nome: "Jardim Bela Vista", taxa: 3.0 },
+  { id: 14, nome: "Jardim Bela Vista 2", taxa: 3.0 },
+  { id: 15, nome: "Jardim São Luiz", taxa: 3.0 },
+  { id: 16, nome: "Loteamento Moretti I", taxa: 3.0 },
+  { id: 17, nome: "Conjunto Habitacional CDHU-D", taxa: 3.0 },
+  { id: 18, nome: "Jardim Santo Amaro", taxa: 3.0 },
+  { id: 19, nome: "Jardim Santo Amaro II", taxa: 3.0 },
+  { id: 20, nome: "Área Rural de Joanópolis", taxa: 15.0 },
+  { id: 20, nome: "Loteamento Residencial Top Ville Brasil", taxa: 5.0 },
+  { id: 21, nome: "Loteamento Residencial Eldorado", taxa: 5.0 },
+  { id: 22, nome: "San Lourenzo", taxa: 5.0 },
+  { id: 23, nome: "Residencial Santa Fé III", taxa: 5.0 },
+  { id: 24, nome: "Bairro dos Limas", taxa: 5.0 },
+  { id: 25, nome: "Jardim Santa Ângela", taxa: 3.0 },
+];
 
 function lerBairrosSimulados() {
   try {
@@ -1518,6 +1556,152 @@ async function retomarAtendimentos() {
 
   if (!resposta.ok) {
     throw new Error(await mensagemDeErro(resposta, "Não foi possível retomar os atendimentos."));
+  }
+  return resposta.json();
+}
+
+/* ---------- Pedido feito pela proprietária ---------- */
+const CANAIS_DA_LOJA = ["whatsapp", "telefone", "balcao", "outro"];
+
+// Ignora o horário e a pausa; respeita estoque e cupom; CEP opcional
+async function criarPedidoDaLoja(pedido) {
+  if (!CONFIG.usarBackend) {
+    const canal = CANAIS_DA_LOJA.includes(pedido.canal) ? pedido.canal : "outro";
+    const tipo = pedido.tipo === "retirada" ? "retirada" : "entrega";
+    const retirada = lerRetiradaSimulada();
+
+    if (!String(pedido.cliente.nome || "").trim()) {
+      throw new Error("Informe o nome do cliente.");
+    }
+    if (somenteDigitos(pedido.cliente.telefone).length < 10) {
+      throw new Error("Informe o telefone do cliente com DDD.");
+    }
+    if (!pedido.itens || pedido.itens.length === 0) {
+      throw new Error("Escolha pelo menos um produto.");
+    }
+
+    let bairro = null;
+
+    if (tipo === "retirada") {
+      if (!retirada.aceita) {
+        throw new Error("A retirada no local está desligada. Ligue na tela Entrega.");
+      }
+    } else {
+      bairro = lerBairrosSimulados().find((b) => b.id === pedido.bairroId);
+      if (!bairro) throw new Error("Escolha o bairro da entrega.");
+
+      if (!String(pedido.endereco.rua || "").trim() || !String(pedido.endereco.numero || "").trim()) {
+        throw new Error("Informe a rua e o número da entrega.");
+      }
+    }
+
+    const lista = lerProdutosSimulados();
+
+    // Confere se ainda há estoque para tudo
+    pedido.itens.forEach((item) => {
+      const produto = lista.find((p) => p.id === item.produtoId);
+      if (!produto || item.quantidade < 1 || produto.quantidade < item.quantidade) {
+        const nome = produto ? `"${produto.nome}"` : "Um dos produtos";
+        throw new Error(`${nome} não tem estoque suficiente.`);
+      }
+    });
+
+    const itens = pedido.itens.map((item) => {
+      const produto = lista.find((p) => p.id === item.produtoId);
+      return {
+        produtoId: item.produtoId,
+        nome: produto.nome,
+        categoria: produto.categoria || "",
+        preco: produto.preco,
+        quantidade: item.quantidade
+      };
+    });
+
+    const arredondar = (valor) => Math.round(valor * 100) / 100;
+    const subtotal = arredondar(itens.reduce((soma, item) => soma + item.preco * item.quantidade, 0));
+
+    // Cupom (opcional): o desconto vale só sobre os produtos
+    let cupomUsado = null;
+    let desconto = 0;
+
+    if (pedido.cupom) {
+      cupomUsado = lerCuponsSimulados().find((c) => c.codigo === normalizarCodigoCupom(pedido.cupom));
+      if (!cupomUsado) throw new Error("Cupom não encontrado.");
+
+      const situacao = situacaoDoCupom(cupomUsado);
+      if (!situacao.valido) throw new Error(situacao.mensagem);
+
+      desconto = calcularDesconto(subtotal, cupomUsado.percentual);
+    }
+
+    const taxaEntrega = tipo === "retirada" ? 0 : bairro.taxa;
+    const total = arredondar(subtotal - desconto + taxaEntrega);
+
+    // O tempo estimado só aparece se o funcionamento de hoje estiver definido
+    const funcionamento = await buscarFuncionamento();
+    const previsaoEntrega = funcionamento && funcionamento.data === hojeISO() && funcionamento.aberta
+      ? `${funcionamento.entregaMin} a ${funcionamento.entregaMax} minutos`
+      : null;
+
+    const pedidos = lerPedidosSimulados();
+    const numero = pedidos.length ? Math.max(...pedidos.map((p) => p.numero)) + 1 : 1001;
+
+    pedidos.push({
+      numero,
+      status: "recebido",
+      tipo,
+      origem: "loja",
+      canal,
+      data: new Date().toISOString(),
+      cliente: pedido.cliente,
+      endereco: tipo === "retirada"
+        ? null
+        : { ...pedido.endereco, bairro: bairro.nome, bairroConfirmado: true },
+      pagamento: pedido.pagamento,
+      observacoes: pedido.observacoes,
+      itens,
+      subtotal,
+      cupom: cupomUsado ? cupomUsado.codigo : null,
+      desconto,
+      taxaEntrega,
+      total,
+      previsaoEntrega,
+      chegouEm: null
+    });
+    salvarPedidosSimulados(pedidos);
+
+    // Desconta do estoque
+    pedido.itens.forEach((item) => {
+      lista.find((p) => p.id === item.produtoId).quantidade -= item.quantidade;
+    });
+    salvarProdutosSimulados(lista);
+
+    // Registra o uso do cupom
+    if (cupomUsado) {
+      const cupons = lerCuponsSimulados();
+      cupons.find((c) => c.id === cupomUsado.id).usos += 1;
+      salvarCuponsSimulados(cupons);
+    }
+
+    return {
+      numero,
+      tipo,
+      previsaoEntrega,
+      retirada: tipo === "retirada" ? { endereco: retirada.endereco, observacao: retirada.observacao } : null,
+      taxaEntrega,
+      desconto,
+      total
+    };
+  }
+
+  const resposta = await fetch(`${CONFIG.apiUrl}/pedidos/loja`, {
+    method: "POST",
+    headers: cabecalhosProprietaria(),
+    body: JSON.stringify(pedido)
+  });
+
+  if (!resposta.ok) {
+    throw new Error(await mensagemDeErro(resposta, "Não foi possível registrar o pedido."));
   }
   return resposta.json();
 }
