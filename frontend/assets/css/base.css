@@ -1,3 +1,7 @@
+html {
+  font-size: 85%; /* diminui em 15% as fontes e tudo o que é medido em rem. Para ajustar, mude só este número */
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;

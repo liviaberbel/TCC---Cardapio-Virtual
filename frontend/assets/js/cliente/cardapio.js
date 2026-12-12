@@ -6,6 +6,7 @@ let lojaAberta = false; // atualizado a partir do funcionamento de hoje
 let estadoLoja = ""; // "aberta", "pausada", "fechada"...
 let todosProdutos = [];
 let categoriasDoCardapio = []; // ordem e destaque definidos pela proprietária: [{ nome, ordem, destaque }]
+const botoesPorProduto = new Map(); // id do produto -> { botao, produto }, para atualizar o card depois de mexer na janela de detalhes
 
 /* ---------- Carrinho (guardado no navegador) ---------- */
 function atualizarContador() {
@@ -156,12 +157,17 @@ function criarCard(produto) {
     selo.textContent = `Restam ${produto.quantidade}`;
   } else {
     selo.textContent = "Disponível";
+    selo.classList.add("selo--discreto"); // no celular, o "Disponível" não precisa aparecer
   }
   selo.classList.add(esgotado ? "selo--esgotado" : "selo--disponivel");
 
   const botao = card.querySelector(".botao");
   atualizarBotao(botao, produto);
-    botao.addEventListener("click", () => {
+  botoesPorProduto.set(produto.id, { botao, produto });
+
+  botao.addEventListener("click", (evento) => {
+    evento.stopPropagation(); // o clique no botão não abre a janela de detalhes
+
     // Produto esgotado: o clique registra o interesse, e não vai para o carrinho
     if (produto.quantidade <= 0) {
       demonstrarInteresse(produto, botao);
@@ -180,7 +186,120 @@ function criarCard(produto) {
     card.querySelector("div.card-produto__imagem").replaceWith(img);
   }
 
+  // No celular, tocar no produto abre os detalhes
+  card.addEventListener("click", () => {
+    if (ehCelular()) abrirDetalhesDoProduto(produto);
+  });
+
   return card;
+}
+
+/* ---------- Detalhes do produto (celular) ---------- */
+function ehCelular() {
+  return window.matchMedia("(max-width: 600px)").matches;
+}
+
+let folhaProduto = null;
+
+function obterFolha() {
+  if (folhaProduto) return folhaProduto;
+
+  folhaProduto = document.createElement("dialog");
+  folhaProduto.className = "folha-produto";
+  folhaProduto.innerHTML = `
+    <button type="button" class="folha-produto__fechar" aria-label="Fechar">
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <div class="folha-produto__imagem"></div>
+    <div class="folha-produto__corpo">
+      <h2 class="folha-produto__nome"></h2>
+      <div class="folha-produto__etiquetas"></div>
+      <p class="folha-produto__descricao"></p>
+      <div class="folha-produto__rodape">
+        <span class="folha-produto__preco"></span>
+        <button type="button" class="botao"></button>
+      </div>
+    </div>`;
+
+  folhaProduto.querySelector(".folha-produto__fechar").addEventListener("click", () => folhaProduto.close());
+
+  // Tocar fora da janela (na parte escura) também fecha
+  folhaProduto.addEventListener("click", (evento) => {
+    if (evento.target === folhaProduto) folhaProduto.close();
+  });
+
+  document.body.appendChild(folhaProduto);
+  return folhaProduto;
+}
+
+// Depois de mexer na janela, o botão do card correspondente também precisa se atualizar
+function atualizarBotaoDoCard(produto) {
+  const par = botoesPorProduto.get(produto.id);
+  if (par) atualizarBotao(par.botao, par.produto);
+}
+
+function abrirDetalhesDoProduto(produto) {
+  const folha = obterFolha();
+  const esgotado = produto.quantidade <= 0;
+
+  folha.classList.toggle("folha-produto--esgotado", esgotado);
+
+  // Foto grande (ou o fundo rosa, se o produto não tiver foto)
+  const imagem = folha.querySelector(".folha-produto__imagem");
+  imagem.innerHTML = "";
+  if (produto.imagem) {
+    const img = document.createElement("img");
+    img.src = produto.imagem;
+    img.alt = produto.nome;
+    imagem.appendChild(img);
+  }
+
+  folha.querySelector(".folha-produto__nome").textContent = produto.nome;
+  folha.querySelector(".folha-produto__preco").textContent = formatarPreco(produto.preco);
+
+  const descricao = folha.querySelector(".folha-produto__descricao");
+  descricao.textContent = produto.descricao || "";
+  descricao.hidden = !produto.descricao;
+
+  // Etiquetas: medida, quantas pessoas servem, estoque
+  const etiquetas = folha.querySelector(".folha-produto__etiquetas");
+  etiquetas.innerHTML = "";
+
+  const textoTamanho = descreverTamanho(produto);
+  if (textoTamanho) {
+    const etiqueta = document.createElement("span");
+    etiqueta.className = "selo selo--medida";
+    etiqueta.textContent = textoTamanho;
+    etiquetas.appendChild(etiqueta);
+  }
+
+  if (esgotado || produto.quantidade <= LIMITE_AVISO) {
+    const etiqueta = document.createElement("span");
+    etiqueta.className = "selo " + (esgotado ? "selo--esgotado" : "selo--disponivel");
+    etiqueta.textContent = esgotado ? "Esgotado" : `Restam ${produto.quantidade}`;
+    etiquetas.appendChild(etiqueta);
+  }
+
+  etiquetas.hidden = etiquetas.children.length === 0;
+
+  // Botão: o mesmo comportamento do card (adicionar ou "Quero este doce")
+  const botao = folha.querySelector(".folha-produto__rodape .botao");
+  atualizarBotao(botao, produto);
+
+  botao.onclick = async () => {
+    if (produto.quantidade <= 0) {
+      await demonstrarInteresse(produto, botao);
+    } else {
+      adicionarAoCarrinho(produto);
+      atualizarBotao(botao, produto);
+      mostrarToast("Adicionado ao carrinho.", "sucesso");
+    }
+
+    atualizarBotaoDoCard(produto);
+  };
+
+  folha.showModal();
+  folha.scrollTop = 0;
 }
 
 /* ---------- Categorias ---------- */
@@ -237,6 +356,7 @@ function mostrarCardapio(produtos) {
   const menu = document.getElementById("menu-categorias");
   cardapio.innerHTML = "";
   menu.innerHTML = "";
+  botoesPorProduto.clear();
 
   ordenarGrupos(agruparPorCategoria(produtos)).forEach(([categoria, itens]) => {
     const id = criarId(categoria);
