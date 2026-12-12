@@ -895,8 +895,8 @@ body {
 }
 
 @media (max-width: 800px) {
-  .resumo {
-    top: auto;
+  .carrinho-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
